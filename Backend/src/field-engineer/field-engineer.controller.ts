@@ -1,0 +1,194 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpException,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Req,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
+import { Request } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { AuthGuard } from '@nestjs/passport';
+import { diskStorage, MulterError } from 'multer';
+import { FieldEngineerService } from './field-engineer.service';
+import { FieldEngineerAuthGuard } from './field-engineer-auth.guard';
+import {
+  AddCommentDto,
+  AssignComplaintDto,
+  LoginEngineerDto,
+  RegisterEngineerDto,
+  UpdateAssignmentStatusDto,
+} from './DTO/field-engineer.dto';
+
+type EngineerRequest = Request & { user: { id: number } };
+
+/** Engineers may only touch their own data. */
+function assertSelf(req: EngineerRequest, id: number) {
+  if (Number(req.user?.id) !== id) {
+    throw new HttpException('You can only access your own data', HttpStatus.FORBIDDEN);
+  }
+}
+
+@Controller('field-engineer')
+export class FieldEngineerController {
+  constructor(private readonly fieldEngineerService: FieldEngineerService) {}
+
+  // Register — admin only: only admins can provision field engineer accounts
+  @UseGuards(AuthGuard('admin-jwt'))
+  @Post('register')
+  @UsePipes(new ValidationPipe())
+  async register(@Body() dto: RegisterEngineerDto): Promise<object> {
+    return await this.fieldEngineerService.register(dto);
+  }
+
+  @Post('login')
+  @UsePipes(new ValidationPipe())
+  async login(@Body() dto: LoginEngineerDto): Promise<object> {
+    return await this.fieldEngineerService.login(dto);
+  }
+
+  @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
+  @Get('all')
+  async getAllEngineers(): Promise<object> {
+    return await this.fieldEngineerService.getAllEngineers();
+  }
+
+  // Every assignment (zone officer or admin) — lets officers see who works on what
+  @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
+  @Get('assignments/all')
+  async getAllAssignments(): Promise<object> {
+    return await this.fieldEngineerService.getAllAssignments();
+  }
+
+  @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
+  @Post('assign')
+  @UsePipes(new ValidationPipe())
+  async assignComplaint(@Body() dto: AssignComplaintDto): Promise<object> {
+    return await this.fieldEngineerService.assignComplaint(dto);
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Get('assignment/:assignmentId')
+  async getAssignmentById(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Req() req: EngineerRequest,
+  ): Promise<object> {
+    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    return await this.fieldEngineerService.getAssignmentById(assignmentId);
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Patch('assignment/:assignmentId/status')
+  @UsePipes(new ValidationPipe())
+  async updateStatus(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Body() dto: UpdateAssignmentStatusDto,
+    @Req() req: EngineerRequest,
+  ): Promise<object> {
+    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+
+    return await this.fieldEngineerService.updateStatus(assignmentId, dto);
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Post('assignment/:assignmentId/photo')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      fileFilter: (req, file, cb) => {
+        if (file.originalname.match(/^.*\.(jpg|jpeg|png|webp)$/)) {
+          cb(null, true);
+        } else {
+          cb(new MulterError('LIMIT_UNEXPECTED_FILE', 'image'), false);
+        }
+      },
+      limits: { fileSize: 5 * 1024 * 1024 },
+      storage: diskStorage({
+        destination: './uploads/repairs',
+        filename: (req, file, callback) => {
+          callback(null, `${Date.now()}-${file.originalname}`);
+        },
+      }),
+    }),
+  )
+  async uploadRepairPhoto(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: EngineerRequest,
+    @Body('caption') caption?: string,
+  ): Promise<object> {
+    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    if (!file) {
+      throw new HttpException('Image file is required', HttpStatus.BAD_REQUEST);
+    }
+    const imageUrl = `uploads/repairs/${file.filename}`;
+    return await this.fieldEngineerService.uploadRepairPhoto(
+      assignmentId,
+      imageUrl,
+      caption,
+    );
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Get('assignment/:assignmentId/photos')
+  async getPhotos(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Req() req: EngineerRequest,
+  ): Promise<object> {
+    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    return await this.fieldEngineerService.getPhotosByAssignment(assignmentId);
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Post('assignment/:assignmentId/comment')
+  @UsePipes(new ValidationPipe())
+  async addComment(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Body() dto: AddCommentDto,
+    @Req() req: EngineerRequest,
+  ): Promise<object> {
+    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    // Read engineerId from the verified JWT payload — not from the request body
+    return await this.fieldEngineerService.addComment(assignmentId, dto, req.user.id);
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Get('assignment/:assignmentId/comments')
+  async getComments(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Req() req: EngineerRequest,
+  ): Promise<object> {
+    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    return await this.fieldEngineerService.getCommentsByAssignment(
+      assignmentId,
+    );
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Get(':engineerId/complaints')
+  async getAssignedComplaints(
+    @Param('engineerId', ParseIntPipe) engineerId: number,
+    @Req() req: EngineerRequest,
+  ): Promise<object> {
+    assertSelf(req, engineerId);
+    return await this.fieldEngineerService.getAssignedComplaints(engineerId);
+  }
+
+  @UseGuards(FieldEngineerAuthGuard)
+  @Get(':id')
+  async getEngineerById(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: EngineerRequest,
+  ): Promise<object> {
+    assertSelf(req, id);
+    return await this.fieldEngineerService.getEngineerById(id);
+  }
+}

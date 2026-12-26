@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+/* ── Design tokens ─────────────────────────────────────────────────────────
+   brand  = deep "Persian green" (civic, calm, readable on white)
+   accent = warm amber for highlights
+   ink    = Tailwind slate for text and surfaces                           */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+
+  --color-brand-50: #effefa;
+  --color-brand-100: #c8fff1;
+  --color-brand-200: #91fee4;
+  --color-brand-300: #52f5d3;
+  --color-brand-400: #1fdfbe;
+  --color-brand-500: #06c3a5;
+  --color-brand-600: #019c87;
+  --color-brand-700: #067c6e;
+  --color-brand-800: #0a6359;
+  --color-brand-900: #0d524a;
+  --color-brand-950: #003330;
+
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.04), 0 16px 40px -12px rgb(15 23 42 / 0.18);
+  --shadow-glow: 0 10px 30px -10px rgb(1 156 135 / 0.55);
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-float: float 6s ease-in-out infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-slate-50 text-slate-800 font-sans;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    @apply bg-brand-200 text-brand-950;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  h1, h2, h3 {
+    @apply tracking-tight text-slate-900;
+  }
+}
+
+/* ── Decorative backgrounds ───────────────────────────────────────────── */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(15 23 42 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(15 23 42 / 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+@utility bg-grid-light {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Soft brand-coloured glow used behind heroes */
+@utility bg-mesh {
+  background-image:
+    radial-gradient(at 15% 10%, rgb(82 245 211 / 0.35) 0, transparent 45%),
+    radial-gradient(at 85% 0%, rgb(251 191 36 / 0.18) 0, transparent 40%),
+    radial-gradient(at 70% 90%, rgb(6 195 165 / 0.20) 0, transparent 45%);
+}
+
+@utility text-gradient {
+  @apply bg-gradient-to-r from-brand-600 via-brand-500 to-amber-500 bg-clip-text text-transparent;
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
