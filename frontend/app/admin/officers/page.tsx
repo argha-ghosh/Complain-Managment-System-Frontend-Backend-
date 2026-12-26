@@ -4,8 +4,8 @@ import z from "zod";
 import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import type { ZoneOfficer } from "@/lib/types";
-import { ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
-import { Alert, Avatar, Badge, Button, Card, CardTitle, EmptyState, Field, Input, PageHeader, PageShell } from "@/components/ui";
+import { MapPinned, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { Alert, Avatar, Badge, Button, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, PageShell } from "@/components/ui";
 
 // Mirrors the backend's CreateZoneOfficerDto
 const OfficerSchema = z.object({
@@ -65,7 +65,10 @@ export default function AdminOfficersPage() {
 
     return (
         <PageShell>
-            <PageHeader eyebrow="Administrator" icon={<ShieldCheck />} title="Zone officers" subtitle="Officers review complaints in their zones and assign engineers." />
+            <PageHeader eyebrow="Administrator" icon={<ShieldCheck />} title="Zone officers"
+                subtitle="Officers review complaints in their zones and assign engineers."
+                action={<ButtonLink href="/admin/zones" variant="secondary"><MapPinned /> Zone roster</ButtonLink>}
+            />
             <div className="grid lg:grid-cols-5 gap-6 items-start">
                 <Card className="lg:col-span-3">
                     <CardTitle icon={<Users />} action={officers && <Badge>{officers.length}</Badge>}>All zone officers</CardTitle>

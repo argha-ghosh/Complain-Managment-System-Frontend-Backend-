@@ -18,6 +18,14 @@ export const ROLE_LOGIN: Record<Role, string> = {
     admin: "/login?role=admin",
 };
 
+/** Each role's own profile page. */
+export const ROLE_PROFILE: Record<Role, string> = {
+    zone_officer: "/ZoneOfficer/Profile",
+    citizen: "/citizen/profile",
+    field_engineer: "/field-engineer/profile",
+    admin: "/admin/profile",
+};
+
 export const ROLE_LABEL: Record<Role, string> = {
     zone_officer: "Zone Officer",
     citizen: "Citizen",

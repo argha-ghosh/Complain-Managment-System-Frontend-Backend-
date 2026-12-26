@@ -100,3 +100,12 @@ export function uploadUrl(path?: string | null): string | null {
     if (!path) return null;
     return `${API_URL}/${path.replace(/^\/?uploads\//, "")}`;
 }
+
+/** Change the stored user (e.g. after a name change) and refresh everything that shows it. */
+export function updateSessionUser(changes: Partial<SessionUser>) {
+    const user = getSessionUser();
+    if (!user) return;
+    localStorage.setItem("user", JSON.stringify({ ...user, ...changes }));
+    // useSessionUser listens for storage events; this tab doesn't get one on its own
+    window.dispatchEvent(new StorageEvent("storage", { key: "user" }));
+}

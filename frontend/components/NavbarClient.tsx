@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { LogIn, LogOut, Menu, X } from "lucide-react";
 import { clearSession, ROLE_LABEL, ROLE_LOGIN, type Role } from "@/lib/api";
+import { ROLE_PROFILE } from "@/lib/roles";
 import { useHasToken, useSessionRole, useSessionUser } from "@/lib/useSession";
 import Logo from "@/components/Logo";
 import { Avatar } from "@/components/ui";
@@ -111,13 +112,18 @@ export default function Navbar() {
                 <div className="hidden lg:flex items-center gap-3">
                     {role && user ? (
                         <>
-                            <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200" title={`${user.name || user.email} · ${ROLE_LABEL[role]}`}>
+                            <Link
+                                href={ROLE_PROFILE[role]}
+                                className={`flex items-center gap-2.5 pl-3 pr-2 py-1 border-l border-slate-200 rounded-r-lg transition hover:bg-slate-50 ${pathname === ROLE_PROFILE[role] ? "bg-brand-50/70" : ""}`}
+                                title={`My profile · ${user.name || user.email}`}
+                                aria-label="My profile"
+                            >
                                 <Avatar name={user.name || user.email} size="w-9 h-9" />
                                 <div className={`leading-tight ${links.length > 3 ? "hidden xl:block" : ""}`}>
                                     <p className="text-sm font-semibold text-slate-800 max-w-40 truncate">{user.name || user.email}</p>
                                     <p className="text-xs text-brand-700 font-medium">{ROLE_LABEL[role]}</p>
                                 </div>
-                            </div>
+                            </Link>
                             <button
                                 onClick={handleLogout}
                                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold whitespace-nowrap text-slate-600 hover:text-red-600 hover:bg-red-50 transition"
@@ -157,13 +163,13 @@ export default function Navbar() {
                 <div id="mobile-menu" className="lg:hidden border-t border-slate-200 bg-white animate-fade-up">
                     <div className="px-4 py-4 space-y-1">
                         {role && user && (
-                            <div className="flex items-center gap-3 px-3 pb-3 mb-2 border-b border-slate-100">
+                            <Link href={ROLE_PROFILE[role]} className="flex items-center gap-3 px-3 pb-3 mb-2 border-b border-slate-100">
                                 <Avatar name={user.name || user.email} />
-                                <div>
+                                <div className="flex-1">
                                     <p className="font-semibold text-slate-800">{user.name || user.email}</p>
-                                    <p className="text-xs text-brand-700 font-medium">{ROLE_LABEL[role]}</p>
+                                    <p className="text-xs text-brand-700 font-medium">{ROLE_LABEL[role]} · My profile</p>
                                 </div>
-                            </div>
+                            </Link>
                         )}
                         {links.map((l) => (
                             <Link key={l.href} href={l.href} className={`block ${linkClass(l)}`}>

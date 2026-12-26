@@ -26,6 +26,10 @@ export class ZOfficerEntity {
   @Column()
   nid?: string;
 
+  // File name of the uploaded NID scan, kept in ./private/nid (never served publicly)
+  @Column({ nullable: true, select: false })
+  nidImage?: string;
+
   @OneToMany(() => ComplaintEntity, (complaint) => complaint.zoneOfficer, {
     cascade: true,
   })

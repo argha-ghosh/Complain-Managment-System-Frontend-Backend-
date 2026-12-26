@@ -1,10 +1,11 @@
 "use client";
 
 import z from "zod";
+import Link from "next/link";
 import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import type { Engineer } from "@/lib/types";
-import { HardHat, UserPlus, Users } from "lucide-react";
+import { ChevronRight, HardHat, UserPlus, Users } from "lucide-react";
 import { Alert, Avatar, Badge, Button, Card, CardTitle, EmptyState, Field, Input, PageHeader, PageShell, formatDate } from "@/components/ui";
 
 const EngineerSchema = z.object({
@@ -68,9 +69,10 @@ export default function AdminEngineersPage() {
                     {engineers?.length === 0 && <EmptyState icon={<HardHat />}>No engineers registered yet. Add the first one on the right.</EmptyState>}
                     <ul className="divide-y divide-slate-100 -my-2">
                         {engineers?.map((en) => (
-                            <li key={en.id} className="flex items-center gap-3 py-3">
+                            <li key={en.id}>
+                                <Link href={`/admin/engineers/${en.id}`} className="group flex items-center gap-3 py-3 -mx-2 px-2 rounded-lg hover:bg-slate-50 transition">
                                 <Avatar name={en.name} size="w-11 h-11" />
-                                <div className="min-w-0">
+                                <div className="min-w-0 flex-1">
                                     <p className="font-semibold text-slate-900 flex flex-wrap items-center gap-2">
                                         {en.name} <span className="text-xs font-medium text-slate-400">#{en.id}</span>
                                         {en.specialization && <Badge tone="amber">{en.specialization}</Badge>}
@@ -79,6 +81,8 @@ export default function AdminEngineersPage() {
                                         {en.email}{en.phone ? ` · ${en.phone}` : ""} · joined {formatDate(en.createdAt)}
                                     </p>
                                 </div>
+                                <ChevronRight className="w-4 h-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
+                                </Link>
                             </li>
                         ))}
                     </ul>

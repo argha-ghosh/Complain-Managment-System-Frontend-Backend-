@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
@@ -17,7 +17,14 @@ import { FieldEngineerEntity } from '../field-engineer/Entity/field-engineer.ent
 import { AdminDTO } from './DTO/AdminDTO';
 import { UpdatePhoneDTO } from './DTO/UpdatePhoneDTO';
 import { AdminLoginDTO } from './DTO/AdminLoginDTO';
-import { CreateManagedOfficerDTO, CreateProfileDTO, SendMailDTO } from './DTO/AdminOperationsDTO';
+import {
+  CreateManagedOfficerDTO,
+  CreateProfileDTO,
+  SendMailDTO,
+  UpdateAdminDTO,
+  UpdateManagedOfficerDTO,
+  UpdateProfileDTO,
+} from './DTO/AdminOperationsDTO';
 
 @Injectable()
 export class AdminService {
@@ -55,7 +62,10 @@ export class AdminService {
   }
 
   async getAdminById(id: number) {
-    const admin = await this.adminRepository.findOne({ where: { id } });
+    const admin = await this.adminRepository.findOne({
+      where: { id },
+      relations: ['profile'],
+    });
     return this.sanitizeAdmin(admin);
   }
 
@@ -97,12 +107,32 @@ export class AdminService {
     return this.adminRepository.delete(id);
   }
 
-  async updateAdmin(id: number, mydata: AdminDTO) {
+  async updateAdmin(id: number, mydata: UpdateAdminDTO) {
     if (mydata.password) {
       const salt = await bcrypt.genSalt();
       mydata.password = await bcrypt.hash(mydata.password, salt);
     }
-    return this.adminRepository.update(id, mydata);
+    await this.adminRepository.update(id, mydata);
+    return this.getAdminById(id);
+  }
+
+  async setPhoto(id: number, filename: string) {
+    const admin = await this.adminRepository.findOneBy({ id });
+    if (!admin) throw new NotFoundException('Admin not found');
+    const previous = admin.filename || null;
+    await this.adminRepository.update(id, { filename });
+    return previous;
+  }
+
+  async updateProfile(adminId: number, data: UpdateProfileDTO) {
+    const profile = await this.profileRepository.findOne({
+      where: { admin: { id: adminId } },
+    });
+    if (!profile) {
+      throw new NotFoundException('Create your profile first');
+    }
+    Object.assign(profile, data);
+    return this.profileRepository.save(profile);
   }
 
   updateAdminPartial(id: number, mydata: UpdatePhoneDTO) {
@@ -110,7 +140,10 @@ export class AdminService {
   }
 
   async searchAdmin(name: string) {
-    const admins = await this.adminRepository.find({ where: { name } });
+    const admins = await this.adminRepository.find({
+      where: { name: ILike(`%${name ?? ''}%`) },
+      order: { name: 'ASC' },
+    });
     return this.sanitizeAdmins(admins);
   }
 
@@ -128,7 +161,10 @@ export class AdminService {
   }
 
   getOfficers() {
-    return this.zoneOfficerRepository.find({ relations: ['admin'] });
+    return this.zoneOfficerRepository.find({
+      relations: ['admin'],
+      order: { zone: 'ASC' },
+    });
   }
 
   async deleteOfficer(id: number) {
@@ -139,7 +175,7 @@ export class AdminService {
     return officer;
   }
 
-  async updateOfficer(id: number, data: Partial<ZoneOfficerEntity>) {
+  async updateOfficer(id: number, data: UpdateManagedOfficerDTO) {
     const officer = await this.zoneOfficerRepository.update(id, data);
     // await pusher.trigger('admin-channel', 'officer-update', {
     //   message: 'You successfully updated officer account',
@@ -149,8 +185,12 @@ export class AdminService {
 
   searchOfficer(name: string) {
     return this.zoneOfficerRepository.find({
-      where: { name },
+      where: [
+        { name: ILike(`%${name ?? ''}%`) },
+        { zone: ILike(`%${name ?? ''}%`) },
+      ],
       relations: ['admin'],
+      order: { name: 'ASC' },
     });
   }
 

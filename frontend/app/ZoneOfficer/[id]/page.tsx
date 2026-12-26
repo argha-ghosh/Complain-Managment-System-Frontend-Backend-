@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Hash, IdCard, Mail, Pencil } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, CalendarDays, Hash, IdCard, Mail, Pencil, ShieldCheck } from "lucide-react";
 import DeleteOfficerButton from "@/components/DeleteOfficerButton";
 import { serverGet } from "@/lib/serverApi";
-import { Avatar, Badge, ButtonLink, Card, PageShell } from "@/components/ui";
+import { Avatar, Badge, ButtonLink, Card, PageShell, formatDay } from "@/components/ui";
+import type { OfficerProfile } from "@/lib/types";
 
 type Officer = { id: number; name: string; email: string; nid: string };
 
@@ -12,6 +13,8 @@ export default async function OfficerDetail({ params }: { params: Promise<{ id: 
     // GET /zone-officer/:id (sends the JWT from the `token` cookie)
     const officer = await serverGet<Officer>(`/zone-officer/${encodeURIComponent(id)}`);
     if (!officer) notFound();
+    // Work details are optional: null when the officer hasn't added them
+    const profile = await serverGet<OfficerProfile>(`/zone-officer/officer/${officer.id}/profile`);
 
     return (
         <PageShell width="max-w-2xl">
@@ -32,6 +35,13 @@ export default async function OfficerDetail({ params }: { params: Promise<{ id: 
                         <DetailRow icon={<Hash />} label="Officer ID" value={`#${officer.id}`} />
                         <DetailRow icon={<Mail />} label="Email" value={officer.email} />
                         <DetailRow icon={<IdCard />} label="NID" value={officer.nid} />
+                        {profile && (
+                            <>
+                                <DetailRow icon={<BriefcaseBusiness />} label="Department" value={profile.department ?? "—"} />
+                                <DetailRow icon={<ShieldCheck />} label="Experience" value={profile.experienceYears != null ? `${profile.experienceYears} years` : "—"} />
+                                <DetailRow icon={<CalendarDays />} label="Joined" value={profile.joinDate ? formatDay(profile.joinDate) : "—"} />
+                            </>
+                        )}
                     </dl>
 
                     <div className="mt-8 grid grid-cols-2 gap-3">

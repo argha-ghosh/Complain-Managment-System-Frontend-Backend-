@@ -31,6 +31,7 @@ export type Citizen = {
     nid?: string | null;
     createdAt?: string;
     complaints?: CitizenComplaint[];
+    feedbacks?: Feedback[];
 };
 
 export type Engineer = {
@@ -40,6 +41,7 @@ export type Engineer = {
     phone?: string | null;
     specialization?: string | null;
     createdAt?: string;
+    assignments?: Assignment[];
 };
 
 export type RepairPhoto = { photoId: number; imageUrl: string; caption?: string | null; uploadedAt?: string };
@@ -61,6 +63,19 @@ export type Assignment = {
 
 export type ZoneOfficer = { id: number; name: string; email: string; nid: string };
 
+export type OfficerProfile = {
+    profileId: number;
+    zoneOfficerId: number;
+    department?: string | null;
+    experienceYears?: number | null;
+    joinDate?: string | null;
+};
+
+export type AdminProfile = { id: number; address?: string | null; department?: string | null };
+
+/** An entry in the admin's zone roster (admin_zone_officer table) */
+export type RosterEntry = { id: number; name: string; zone: string; admin?: { id: number; name: string } | null };
+
 export type Admin = {
     id: number;
     name: string;
@@ -68,6 +83,7 @@ export type Admin = {
     gender: string;
     phone_number: string;
     filename?: string | null;
+    profile?: AdminProfile | null;
 };
 
 export type LocationTree = {

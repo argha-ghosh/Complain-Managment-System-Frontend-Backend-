@@ -7,6 +7,7 @@ import {
   UpdateZoneOfficerDto,
   CreateComplaintDto,
   CreateOfficerProfileDto,
+  UpdateOfficerProfileDto,
 } from './DTO/ZOfficer.dto';
 import { ZOfficerEntity } from './Entity/ZOfficer.entity';
 import { OfficerProfileEntity } from './Entity/officer-profile.entity';
@@ -251,6 +252,45 @@ export class ZOfficerService {
       createOfficerProfileDto,
     );
     return await this.officerProfileRepository.save(profile);
+  }
+
+  // Update the signed-in officer's own profile
+  async updateOfficerProfile(
+    zoneOfficerId: number,
+    dto: UpdateOfficerProfileDto,
+  ): Promise<OfficerProfileEntity> {
+    const profile = await this.officerProfileRepository.findOne({
+      where: { zoneOfficerId },
+    });
+    if (!profile) {
+      throw new HttpException(
+        'Create your profile first',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    Object.assign(profile, dto);
+    return await this.officerProfileRepository.save(profile);
+  }
+
+  // Remember the NID scan's file name; returns the previous one so it can be removed
+  async setNidImage(id: number, fileName: string): Promise<string | null> {
+    const previous = await this.getNidImage(id);
+    const result = await this.zOfficerRepository.update(id, {
+      nidImage: fileName,
+    });
+    if (!result.affected) {
+      throw new HttpException('Zone officer not found', HttpStatus.NOT_FOUND);
+    }
+    return previous;
+  }
+
+  async getNidImage(id: number): Promise<string | null> {
+    const officer = await this.zOfficerRepository
+      .createQueryBuilder('o')
+      .addSelect('o.nidImage')
+      .where('o.id = :id', { id })
+      .getOne();
+    return officer?.nidImage ?? null;
   }
 
   // Get Officer Profile (One-to-One)

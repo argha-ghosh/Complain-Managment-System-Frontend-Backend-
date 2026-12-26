@@ -158,11 +158,14 @@ type ButtonProps = {
     loading?: boolean;
     onClick?: () => void;
     className?: string;
+    /** Needed for icon-only buttons */
+    "aria-label"?: string;
+    title?: string;
 };
 
-export function Button({ children, variant = "primary", type = "button", disabled, loading, onClick, className = "" }: ButtonProps) {
+export function Button({ children, variant = "primary", type = "button", disabled, loading, onClick, className = "", "aria-label": ariaLabel, title }: ButtonProps) {
     return (
-        <button type={type} disabled={disabled || loading} onClick={onClick} className={`${buttonBase} ${BUTTON_STYLES[variant]} ${className}`}>
+        <button type={type} disabled={disabled || loading} onClick={onClick} aria-label={ariaLabel} title={title ?? ariaLabel} className={`${buttonBase} ${BUTTON_STYLES[variant]} ${className}`}>
             {loading && <Spinner className="w-4 h-4" />}
             {children}
         </button>
@@ -253,6 +256,12 @@ export function Avatar({ name, src, size = "w-10 h-10" }: { name?: string; src?:
             {initials}
         </div>
     );
+}
+
+/** Date without the time, e.g. "12 Mar 2024". */
+export function formatDay(value?: string | Date | null) {
+    if (!value) return "—";
+    return new Date(value).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 }
 
 export function formatDate(value?: string | Date | null) {

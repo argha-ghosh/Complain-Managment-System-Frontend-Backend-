@@ -125,7 +125,25 @@ export class CreateOfficerProfileDto {
   @Type(() => String)
   joinDate?: string; // Accepted as ISO date string; TypeORM coerces to Date on save
 
-  @IsNotEmpty()
+  // Ignored: the officer is taken from the sign-in token
+  @IsOptional()
   @IsNumber()
   zoneOfficerId?: number;
+}
+
+export class UpdateOfficerProfileDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-zA-Z\s]+$/, {
+    message: 'Department must contain only letters and spaces',
+  })
+  department?: string;
+
+  @IsOptional()
+  @IsNumber()
+  experienceYears?: number;
+
+  @IsOptional()
+  @IsString()
+  joinDate?: string;
 }

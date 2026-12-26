@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, BarChart3, ClipboardList, HardHat, Landmark, Mail, ShieldCheck, Star } from "lucide-react";
+import { ArrowRight, BarChart3, ClipboardList, HardHat, Landmark, Mail, ShieldCheck, Star, MapPinned } from "lucide-react";
 import api, { apiErrorMessage } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
 import type { CitizenComplaint } from "@/lib/types";
@@ -13,6 +13,7 @@ type Overview = { admins: number; officers: number; engineers: number; complaint
 const SECTIONS = [
     { href: "/admin/complaints", Icon: ClipboardList, tone: "brand" as const, title: "Citizen complaints", text: "Review complaints, change status and assign engineers." },
     { href: "/admin/officers", Icon: ShieldCheck, tone: "sky" as const, title: "Zone officers", text: "Add and remove zone officer accounts." },
+    { href: "/admin/zones", Icon: MapPinned, tone: "sky" as const, title: "Zone roster", text: "Record which officer covers which zone." },
     { href: "/admin/engineers", Icon: HardHat, tone: "amber" as const, title: "Field engineers", text: "Register engineers who carry out repairs." },
     { href: "/admin/admins", Icon: Landmark, tone: "indigo" as const, title: "Admins", text: "Manage administrator accounts." },
     { href: "/admin/mail", Icon: Mail, tone: "rose" as const, title: "Send email", text: "Email an officer, engineer or citizen." },

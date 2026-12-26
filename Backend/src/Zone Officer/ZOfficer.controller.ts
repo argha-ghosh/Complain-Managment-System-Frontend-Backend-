@@ -15,7 +15,13 @@ import {
   HttpException,
   HttpStatus,
   ParseIntPipe,
+  Req,
+  Res,
+  NotFoundException,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
+import type { Request, Response } from 'express';
 import { ZOfficerService } from './ZOfficer.service';
 import {
   CreateZoneOfficerDto,
@@ -23,11 +29,17 @@ import {
   CreateComplaintDto,
   UpdateComplainDto,
   CreateOfficerProfileDto,
+  UpdateOfficerProfileDto,
 } from './DTO/ZOfficer.dto';
 import { diskStorage, MulterError } from 'multer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { OtpService } from '../otp.service';
+
+type OfficerRequest = Request & { user: { userId: number; email: string } };
+
+// NID scans are private: kept outside ./uploads, which is served publicly
+const NID_DIR = path.join(process.cwd(), 'private', 'nid');
 
 @Controller('zone-officer')
 export class ZOfficerController {
@@ -40,7 +52,8 @@ export class ZOfficerController {
   // usually does not belong to an existing officer yet.
   @Post('send-otp')
   async sendOtp(@Body('email') email: string) {
-    const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const normalized =
+      typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!/^[a-z0-9._+-]+@gmail\.com$/.test(normalized)) {
       throw new HttpException(
         'A valid Gmail address is required',
@@ -189,13 +202,31 @@ export class ZOfficerController {
 
   // Create Officer Profile (One-to-One)
   @UseGuards(AuthGuard('jwt'))
+  // Creates the signed-in officer's own profile
+  @UseGuards(AuthGuard('jwt'))
   @Post('officer-profile/create')
   @UsePipes(new ValidationPipe())
   async createOfficerProfile(
     @Body() createOfficerProfileDto: CreateOfficerProfileDto,
+    @Req() req: OfficerRequest,
   ) {
+    createOfficerProfileDto.zoneOfficerId = Number(req.user.userId);
     return await this.ZOfficerService.createOfficerProfile(
       createOfficerProfileDto,
+    );
+  }
+
+  // Updates the signed-in officer's own profile
+  @UseGuards(AuthGuard('jwt'))
+  @Put('officer-profile')
+  @UsePipes(new ValidationPipe())
+  async updateOfficerProfile(
+    @Body() dto: UpdateOfficerProfileDto,
+    @Req() req: OfficerRequest,
+  ) {
+    return await this.ZOfficerService.updateOfficerProfile(
+      Number(req.user.userId),
+      dto,
     );
   }
 
@@ -206,13 +237,13 @@ export class ZOfficerController {
     return await this.ZOfficerService.getOfficerProfile(officerId);
   }
 
-  // Upload NID Image
+  // Upload the signed-in officer's NID scan (replaces any earlier one)
   @UseGuards(AuthGuard('jwt'))
   @Post('upload-nid')
   @UseInterceptors(
     FileInterceptor('image', {
       fileFilter: (req, file, cb) => {
-        if (file.originalname.match(/^.*\.(jpg|jpeg|png|webp)$/)) {
+        if (/\.(jpg|jpeg|png|webp)$/i.test(file.originalname)) {
           cb(null, true);
         } else {
           cb(new MulterError('LIMIT_UNEXPECTED_FILE', 'image'), false);
@@ -220,18 +251,56 @@ export class ZOfficerController {
       },
       limits: { fileSize: 2 * 1024 * 1024 },
       storage: diskStorage({
-        destination: './uploads',
+        destination: (req, file, cb) => {
+          fs.mkdirSync(NID_DIR, { recursive: true });
+          cb(null, NID_DIR);
+        },
         filename: (req, file, callback) => {
-          callback(null, Date.now() + file.originalname);
+          const officerId = (req as unknown as OfficerRequest).user?.userId;
+          callback(
+            null,
+            `${officerId}-${Date.now()}${path.extname(file.originalname).toLowerCase()}`,
+          );
         },
       }),
     }),
   )
-  uploadFile(@UploadedFile() file: Express.Multer.File) {
+  async uploadFile(
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: OfficerRequest,
+  ) {
     if (!file) {
       throw new HttpException('No file uploaded', HttpStatus.BAD_REQUEST);
     }
-    return { message: 'File uploaded successfully', fileName: file.filename };
+    const previous = await this.ZOfficerService.setNidImage(
+      Number(req.user.userId),
+      file.filename,
+    );
+    if (previous) {
+      fs.rm(
+        path.join(NID_DIR, path.basename(previous)),
+        { force: true },
+        () => undefined,
+      );
+    }
+    return { message: 'NID uploaded successfully' };
+  }
+
+  // The signed-in officer's own NID scan
+  @UseGuards(AuthGuard('jwt'))
+  @Get('nid-image')
+  async getNidImage(@Req() req: OfficerRequest, @Res() res: Response) {
+    const fileName = await this.ZOfficerService.getNidImage(
+      Number(req.user.userId),
+    );
+    if (
+      !fileName ||
+      !fs.existsSync(path.join(NID_DIR, path.basename(fileName)))
+    ) {
+      throw new NotFoundException('No NID uploaded yet');
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.sendFile(path.basename(fileName), { root: NID_DIR });
   }
 
   // NOTE: @Get(':id') must always be last — otherwise it intercepts named routes above

@@ -18,18 +18,55 @@ import {
   UnauthorizedException,
   UseGuards,
   ParseIntPipe,
+  Req,
+  ForbiddenException,
 } from '@nestjs/common';
+import * as fs from 'fs';
 import * as path from 'path';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { diskStorage, MulterError } from 'multer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { AdminService } from './admin.service';
 import { AdminDTO } from './DTO/AdminDTO';
 import { UpdatePhoneDTO } from './DTO/UpdatePhoneDTO';
-import { CreateManagedOfficerDTO, CreateProfileDTO, SendMailDTO } from './DTO/AdminOperationsDTO';
+import {
+  CreateManagedOfficerDTO,
+  CreateProfileDTO,
+  SendMailDTO,
+  UpdateAdminDTO,
+  UpdateManagedOfficerDTO,
+  UpdateProfileDTO,
+} from './DTO/AdminOperationsDTO';
 import { AdminLoginDTO } from './DTO/AdminLoginDTO';
-import { ZoneOfficerEntity } from './Entity/zoneOfficer.entity';
+type AdminRequest = Request & { user: { id: number; email: string } };
+
+// Admins may change only their own account and profile
+function assertSelf(req: AdminRequest, id: number) {
+  if (Number(req.user?.id) !== id) {
+    throw new ForbiddenException('You can only change your own account');
+  }
+}
+
+const photoUpload = FileInterceptor('file', {
+  storage: diskStorage({
+    destination: './uploads',
+    filename: (req, file, cb) => {
+      cb(
+        null,
+        Date.now() + '-' + file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_'),
+      );
+    },
+  }),
+  fileFilter: (req, file, cb) => {
+    if (/\.(jpg|jpeg|png|webp)$/i.test(file.originalname)) {
+      cb(null, true);
+    } else {
+      cb(new MulterError('LIMIT_UNEXPECTED_FILE', 'image'), false);
+    }
+  },
+  limits: { fileSize: 300000 },
+});
 
 @Controller('admin')
 export class AdminController {
@@ -125,8 +162,37 @@ export class AdminController {
 
   @UseGuards(AuthGuard('admin-jwt'))
   @Put('update/:id')
-  updateAdmin(@Param('id', ParseIntPipe) id: number, @Body() mydata: AdminDTO): object {
+  updateAdmin(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() mydata: UpdateAdminDTO,
+    @Req() req: AdminRequest,
+  ): object {
+    assertSelf(req, id);
     return this.adminService.updateAdmin(id, mydata);
+  }
+
+  // Replace the signed-in admin's photo
+  @UseGuards(AuthGuard('admin-jwt'))
+  @Post('photo')
+  @UseInterceptors(photoUpload)
+  async uploadPhoto(
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: AdminRequest,
+  ) {
+    if (!file)
+      throw new HttpException('No file uploaded', HttpStatus.BAD_REQUEST);
+    const previous = await this.adminService.setPhoto(
+      Number(req.user.id),
+      file.filename,
+    );
+    if (previous) {
+      fs.rm(
+        path.join('./uploads', path.basename(previous)),
+        { force: true },
+        () => undefined,
+      );
+    }
+    return { message: 'Photo updated', filename: file.filename };
   }
 
   @UseGuards(AuthGuard('admin-jwt'))
@@ -134,7 +200,9 @@ export class AdminController {
   updateAdminPartial(
     @Param('id', ParseIntPipe) id: number,
     @Body() mydata: UpdatePhoneDTO,
+    @Req() req: AdminRequest,
   ): object {
+    assertSelf(req, id);
     return this.adminService.updateAdminPartial(id, mydata);
   }
 
@@ -147,8 +215,15 @@ export class AdminController {
   // Profile
   @UseGuards(AuthGuard('admin-jwt'))
   @Post('createProfile')
-  createProfile(@Body() data: CreateProfileDTO) {
+  createProfile(@Body() data: CreateProfileDTO, @Req() req: AdminRequest) {
+    assertSelf(req, data.adminId);
     return this.adminService.createProfile(data);
+  }
+
+  @UseGuards(AuthGuard('admin-jwt'))
+  @Put('profile')
+  updateProfile(@Body() data: UpdateProfileDTO, @Req() req: AdminRequest) {
+    return this.adminService.updateProfile(Number(req.user.id), data);
   }
 
   // Zone Officer (admin-managed)
@@ -192,7 +267,7 @@ export class AdminController {
   @Put('officer/:id')
   updateOfficer(
     @Param('id', ParseIntPipe) id: number,
-    @Body() data: Partial<ZoneOfficerEntity>,
+    @Body() data: UpdateManagedOfficerDTO,
   ) {
     return this.adminService.updateOfficer(id, data);
   }
