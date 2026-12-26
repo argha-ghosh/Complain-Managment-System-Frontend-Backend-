@@ -52,7 +52,7 @@ export default async function AboutPage() {
                         { Icon: ShieldCheck, label: "Problems resolved", value: stats?.resolved ?? "—" },
                         { Icon: MapPin, label: "Wards with reports", value: stats?.areas ?? "—" },
                     ].map(({ Icon, label, value }) => (
-                        <div key={label} className="flex items-center gap-4 rounded-2xl bg-white ring-1 ring-slate-200 shadow-lift p-5">
+                        <div key={label} className="flex items-center gap-4 rounded-2xl bg-surface ring-1 ring-slate-200 shadow-lift p-5">
                             <IconTile><Icon /></IconTile>
                             <div>
                                 <p className="text-2xl font-extrabold text-slate-900 tabular-nums">{value}</p>
@@ -76,7 +76,7 @@ export default async function AboutPage() {
                 </div>
                 <ul className="space-y-4">
                     {VALUES.map(({ Icon, title, text }) => (
-                        <li key={title} className="flex gap-4 rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft p-5">
+                        <li key={title} className="flex gap-4 rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft p-5">
                             <IconTile><Icon /></IconTile>
                             <div>
                                 <h3 className="font-bold">{title}</h3>
@@ -88,7 +88,7 @@ export default async function AboutPage() {
             </section>
 
             {/* ── Roles ── */}
-            <section className="bg-white border-y border-slate-200">
+            <section className="bg-surface border-y border-slate-200">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 py-24">
                     <div className="text-center max-w-2xl mx-auto">
                         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-700">Who uses it</p>
@@ -113,7 +113,7 @@ export default async function AboutPage() {
                 <p className="mt-4 text-slate-600">Students of American International University-Bangladesh (AIUB).</p>
                 <div className="mt-12 grid sm:grid-cols-3 gap-6 max-w-4xl mx-auto">
                     {TEAM.map((name) => (
-                        <div key={name} className="flex flex-col items-center rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft px-6 py-8 transition hover:-translate-y-1 hover:shadow-lift">
+                        <div key={name} className="flex flex-col items-center rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft px-6 py-8 transition hover:-translate-y-1 hover:shadow-lift">
                             <Avatar name={name} size="w-16 h-16 text-lg" />
                             <p className="mt-4 font-bold text-slate-900">{name}</p>
                             <p className="text-sm text-slate-500">Full-stack developer</p>

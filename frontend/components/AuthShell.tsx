@@ -56,7 +56,7 @@ export default function AuthShell({ icon, eyebrow, title, subtitle, points = [],
                         <h1 className="text-3xl font-extrabold">{title}</h1>
                         <p className="text-slate-500 mt-2">{subtitle}</p>
                     </div>
-                    <div className="bg-white/90 backdrop-blur rounded-2xl ring-1 ring-slate-200 shadow-lift p-6 sm:p-8">{children}</div>
+                    <div className="bg-surface/90 backdrop-blur rounded-2xl ring-1 ring-slate-200 shadow-lift p-6 sm:p-8">{children}</div>
                     {footer && <div className="text-center text-sm text-slate-500 mt-6 [&_a]:font-semibold [&_a]:text-brand-700 [&_a:hover]:underline">{footer}</div>}
                 </div>
             </section>

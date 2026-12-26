@@ -7,6 +7,7 @@ import { CitizenEntity } from './Entity/citizen.entity';
 import { CitizenComplaintEntity } from './Entity/citizen-complaint.entity';
 import { FeedbackEntity } from './Entity/feedback.entity';
 import { CitizenAuthGuard } from './citizen-auth.guard';
+import { ComplaintUpvoteEntity } from './Entity/complaint-upvote.entity';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { CitizenAuthGuard } from './citizen-auth.guard';
       CitizenEntity,
       CitizenComplaintEntity,
       FeedbackEntity,
+      ComplaintUpvoteEntity,
     ]),
   ],
   controllers: [CitizenController],

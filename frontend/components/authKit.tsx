@@ -30,7 +30,7 @@ export function RolePicker<T extends string>({ legend, options, value, onChange 
                             aria-checked={active}
                             onClick={() => onChange(v)}
                             className={`group relative flex flex-col sm:flex-row items-center gap-2 sm:gap-3 rounded-xl p-3 text-center sm:text-left transition ${
-                                active ? "bg-brand-50 ring-2 ring-brand-500 shadow-sm" : "bg-white ring-1 ring-slate-200 hover:ring-slate-300 hover:bg-slate-50"
+                                active ? "bg-brand-50 ring-2 ring-brand-500 shadow-sm" : "bg-surface ring-1 ring-slate-200 hover:ring-slate-300 hover:bg-slate-50"
                             } ${muted && !active ? "opacity-70" : ""}`}
                         >
                             <span
@@ -54,7 +54,7 @@ export function RolePicker<T extends string>({ legend, options, value, onChange 
 }
 
 const authInputClass =
-    "w-full h-12 rounded-xl bg-white pl-10 text-sm text-slate-800 placeholder:text-slate-400 ring-1 ring-slate-300 shadow-sm transition " +
+    "w-full h-12 rounded-xl bg-surface pl-10 text-sm text-slate-800 placeholder:text-slate-400 ring-1 ring-slate-300 shadow-sm transition " +
     "hover:ring-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed";
 
 /** Tall input with a leading icon; password inputs get a show/hide button. */

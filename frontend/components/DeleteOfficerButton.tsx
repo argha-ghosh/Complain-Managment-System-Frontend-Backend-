@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import api, { apiErrorMessage, clearSession, getSessionUser } from "@/lib/api";
 import { Button } from "@/components/ui";
+import { confirmDialog, toast } from "@/components/feedback";
 
 export default function DeleteOfficerButton({ id }: { id: string }) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
 
-    function handleDelete() {
-        if (!confirm("Delete this officer? This can't be undone.")) return;
+    async function handleDelete() {
+        if (!(await confirmDialog({ title: "Delete this officer?", message: "Their account and the complaints they filed are deleted. This cannot be undone.", confirmLabel: "Delete officer", danger: true }))) return;
         setLoading(true);
         api.delete(`/zone-officer/delete-zone-officer/${id}`)
             .then(() => {
@@ -25,7 +26,7 @@ export default function DeleteOfficerButton({ id }: { id: string }) {
                 router.refresh();
             })
             .catch((error) => {
-                alert(apiErrorMessage(error, "Failed to delete officer. Please try again."));
+                toast.error(apiErrorMessage(error, "Failed to delete officer. Please try again."));
                 setLoading(false);
             });
     }

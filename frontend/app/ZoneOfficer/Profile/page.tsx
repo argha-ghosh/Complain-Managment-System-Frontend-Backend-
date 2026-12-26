@@ -200,7 +200,7 @@ function NidCard() {
                 <a href={url} target="_blank" rel="noreferrer" className="group relative block overflow-hidden rounded-xl ring-1 ring-slate-200">
                     {/* eslint-disable-next-line @next/next/no-img-element -- object URL from a protected endpoint */}
                     <img src={url} alt="Your NID card" className="w-full max-h-72 object-contain bg-slate-50" />
-                    <span className="absolute inset-0 flex items-center justify-center gap-2 bg-slate-900/50 text-white text-sm font-semibold opacity-0 group-hover:opacity-100 transition">
+                    <span className="absolute inset-0 flex items-center justify-center gap-2 theme-fixed bg-slate-900/50 text-white text-sm font-semibold opacity-0 group-hover:opacity-100 transition">
                         <Eye className="w-4 h-4" /> Open full size
                     </span>
                 </a>

@@ -7,6 +7,7 @@
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
 
+  --color-surface: #ffffff;
   --color-brand-50: #effefa;
   --color-brand-100: #c8fff1;
   --color-brand-200: #91fee4;
@@ -25,10 +26,38 @@
 
   --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-float: float 6s ease-in-out infinite;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-toast-in: toast-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-wiggle: wiggle 0.9s ease-in-out 1;
+  --animate-slide-in: slide-in 0.25s ease-out both;
 
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    20% { transform: rotate(14deg); }
+    40% { transform: rotate(-12deg); }
+    60% { transform: rotate(8deg); }
+    80% { transform: rotate(-4deg); }
+  }
+  @keyframes slide-in {
+    from { transform: translateX(-100%); }
+    to { transform: none; }
   }
   @keyframes float {
     0%, 100% { transform: translateY(0); }
@@ -36,13 +65,151 @@
   }
 }
 
+
+/* ── Dark mode ────────────────────────────────────────────────────────────
+   Toggled by the "dark" class on <html> (set before paint by the script in
+   layout.tsx). Instead of adding dark: classes to every page, the slate scale
+   is flipped and light colour tints become translucent glows.               */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Desktop sidebar collapsed (data-sidebar on <html>, set before paint) */
+@custom-variant collapsed (&:where([data-sidebar=collapsed] *));
+
+:root {
+  --color-surface: #ffffff;
+  color-scheme: light;
+  /* Chart series (validated categorical slots, fixed order) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+}
+
+.dark {
+  color-scheme: dark;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --color-surface: oklch(19.5% 0.04 265);
+  --color-slate-50: oklch(12.9% 0.042 264.695);
+  --color-slate-100: oklch(17.5% 0.04 265);
+  --color-slate-200: oklch(26% 0.04 262);
+  --color-slate-300: oklch(34% 0.043 258);
+  --color-slate-400: oklch(52% 0.045 257);
+  --color-slate-500: oklch(62% 0.04 257);
+  --color-slate-600: oklch(74% 0.03 256);
+  --color-slate-700: oklch(82% 0.022 254);
+  --color-slate-800: oklch(89% 0.013 255);
+  --color-slate-900: oklch(94% 0.008 250);
+  --color-slate-950: oklch(97% 0.004 248);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px -4px rgb(0 0 0 / 0.45);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Areas that are dark in both themes (footer, photo captions) keep the original scale */
+.dark .theme-fixed {
+  --color-slate-50: oklch(98.4% 0.003 247.858);
+  --color-slate-100: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(44.6% 0.043 257.281);
+  --color-slate-700: oklch(37.2% 0.044 257.287);
+  --color-slate-800: oklch(27.9% 0.041 260.031);
+  --color-slate-900: oklch(20.8% 0.042 265.755);
+  --color-slate-950: oklch(12.9% 0.042 264.695);
+}
+
+/* Light tints → translucent glows */
+.dark .bg-brand-50 { background-color: color-mix(in oklab, var(--color-brand-500) 12%, transparent); }
+.dark .bg-red-50 { background-color: color-mix(in oklab, var(--color-red-500) 12%, transparent); }
+.dark .bg-rose-50 { background-color: color-mix(in oklab, var(--color-rose-500) 12%, transparent); }
+.dark .bg-amber-50 { background-color: color-mix(in oklab, var(--color-amber-500) 12%, transparent); }
+.dark .bg-orange-50 { background-color: color-mix(in oklab, var(--color-orange-500) 12%, transparent); }
+.dark .bg-emerald-50 { background-color: color-mix(in oklab, var(--color-emerald-500) 12%, transparent); }
+.dark .bg-green-50 { background-color: color-mix(in oklab, var(--color-green-500) 12%, transparent); }
+.dark .bg-sky-50 { background-color: color-mix(in oklab, var(--color-sky-500) 12%, transparent); }
+.dark .bg-blue-50 { background-color: color-mix(in oklab, var(--color-blue-500) 12%, transparent); }
+.dark .bg-indigo-50 { background-color: color-mix(in oklab, var(--color-indigo-500) 12%, transparent); }
+.dark .bg-violet-50 { background-color: color-mix(in oklab, var(--color-violet-500) 12%, transparent); }
+.dark .bg-teal-50 { background-color: color-mix(in oklab, var(--color-teal-500) 12%, transparent); }
+.dark .bg-brand-100 { background-color: color-mix(in oklab, var(--color-brand-500) 20%, transparent); }
+.dark .bg-red-100 { background-color: color-mix(in oklab, var(--color-red-500) 20%, transparent); }
+.dark .bg-rose-100 { background-color: color-mix(in oklab, var(--color-rose-500) 20%, transparent); }
+.dark .bg-amber-100 { background-color: color-mix(in oklab, var(--color-amber-500) 20%, transparent); }
+.dark .bg-orange-100 { background-color: color-mix(in oklab, var(--color-orange-500) 20%, transparent); }
+.dark .bg-emerald-100 { background-color: color-mix(in oklab, var(--color-emerald-500) 20%, transparent); }
+.dark .bg-green-100 { background-color: color-mix(in oklab, var(--color-green-500) 20%, transparent); }
+.dark .bg-sky-100 { background-color: color-mix(in oklab, var(--color-sky-500) 20%, transparent); }
+.dark .bg-blue-100 { background-color: color-mix(in oklab, var(--color-blue-500) 20%, transparent); }
+.dark .bg-indigo-100 { background-color: color-mix(in oklab, var(--color-indigo-500) 20%, transparent); }
+.dark .bg-violet-100 { background-color: color-mix(in oklab, var(--color-violet-500) 20%, transparent); }
+.dark .bg-teal-100 { background-color: color-mix(in oklab, var(--color-teal-500) 20%, transparent); }
+.dark .bg-brand-200 { background-color: color-mix(in oklab, var(--color-brand-500) 30%, transparent); }
+.dark .bg-red-200 { background-color: color-mix(in oklab, var(--color-red-500) 30%, transparent); }
+.dark .bg-rose-200 { background-color: color-mix(in oklab, var(--color-rose-500) 30%, transparent); }
+.dark .bg-amber-200 { background-color: color-mix(in oklab, var(--color-amber-500) 30%, transparent); }
+.dark .bg-orange-200 { background-color: color-mix(in oklab, var(--color-orange-500) 30%, transparent); }
+.dark .bg-emerald-200 { background-color: color-mix(in oklab, var(--color-emerald-500) 30%, transparent); }
+.dark .bg-green-200 { background-color: color-mix(in oklab, var(--color-green-500) 30%, transparent); }
+.dark .bg-sky-200 { background-color: color-mix(in oklab, var(--color-sky-500) 30%, transparent); }
+.dark .bg-blue-200 { background-color: color-mix(in oklab, var(--color-blue-500) 30%, transparent); }
+.dark .bg-indigo-200 { background-color: color-mix(in oklab, var(--color-indigo-500) 30%, transparent); }
+.dark .bg-violet-200 { background-color: color-mix(in oklab, var(--color-violet-500) 30%, transparent); }
+.dark .bg-teal-200 { background-color: color-mix(in oklab, var(--color-teal-500) 30%, transparent); }
+/* Translucent tints, e.g. bg-brand-50/60 */
+.dark [class*="bg-brand-50/"], .dark [class*="to-brand-50/"] { background-color: color-mix(in oklab, var(--color-brand-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-brand-500) 9%, transparent); }
+.dark [class*="bg-red-50/"], .dark [class*="to-red-50/"] { background-color: color-mix(in oklab, var(--color-red-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-red-500) 9%, transparent); }
+.dark [class*="bg-rose-50/"], .dark [class*="to-rose-50/"] { background-color: color-mix(in oklab, var(--color-rose-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-rose-500) 9%, transparent); }
+.dark [class*="bg-amber-50/"], .dark [class*="to-amber-50/"] { background-color: color-mix(in oklab, var(--color-amber-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-amber-500) 9%, transparent); }
+.dark [class*="bg-orange-50/"], .dark [class*="to-orange-50/"] { background-color: color-mix(in oklab, var(--color-orange-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-orange-500) 9%, transparent); }
+.dark [class*="bg-emerald-50/"], .dark [class*="to-emerald-50/"] { background-color: color-mix(in oklab, var(--color-emerald-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-emerald-500) 9%, transparent); }
+.dark [class*="bg-green-50/"], .dark [class*="to-green-50/"] { background-color: color-mix(in oklab, var(--color-green-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-green-500) 9%, transparent); }
+.dark [class*="bg-sky-50/"], .dark [class*="to-sky-50/"] { background-color: color-mix(in oklab, var(--color-sky-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-sky-500) 9%, transparent); }
+.dark [class*="bg-blue-50/"], .dark [class*="to-blue-50/"] { background-color: color-mix(in oklab, var(--color-blue-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-blue-500) 9%, transparent); }
+.dark [class*="bg-indigo-50/"], .dark [class*="to-indigo-50/"] { background-color: color-mix(in oklab, var(--color-indigo-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-indigo-500) 9%, transparent); }
+.dark [class*="bg-violet-50/"], .dark [class*="to-violet-50/"] { background-color: color-mix(in oklab, var(--color-violet-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-violet-500) 9%, transparent); }
+.dark [class*="bg-teal-50/"], .dark [class*="to-teal-50/"] { background-color: color-mix(in oklab, var(--color-teal-500) 9%, transparent); --tw-gradient-to: color-mix(in oklab, var(--color-teal-500) 9%, transparent); }
+
+/* Light rings and borders → a soft outline of the element's own colour */
+.dark :is(.ring-brand-100, .ring-brand-200, .ring-red-100, .ring-red-200, .ring-rose-100, .ring-rose-200, .ring-amber-100, .ring-amber-200, .ring-orange-100, .ring-orange-200, .ring-emerald-100, .ring-emerald-200, .ring-green-100, .ring-green-200, .ring-sky-100, .ring-sky-200, .ring-blue-100, .ring-blue-200, .ring-indigo-100, .ring-indigo-200, .ring-violet-100, .ring-violet-200, .ring-teal-100, .ring-teal-200) { --tw-ring-color: color-mix(in oklab, currentColor 28%, transparent); }
+.dark :is(.border-brand-100, .border-brand-200, .border-red-100, .border-red-200, .border-rose-100, .border-rose-200, .border-amber-100, .border-amber-200, .border-orange-100, .border-orange-200, .border-emerald-100, .border-emerald-200, .border-green-100, .border-green-200, .border-sky-100, .border-sky-200, .border-blue-100, .border-blue-200, .border-indigo-100, .border-indigo-200, .border-violet-100, .border-violet-200, .border-teal-100, .border-teal-200) { border-color: color-mix(in oklab, currentColor 28%, transparent); }
+
+/* Deep text shades → light, readable text */
+.dark .text-brand-700, .dark .hover\:text-brand-700:hover { color: var(--color-brand-300); }
+.dark .text-brand-800, .dark .text-brand-900 { color: var(--color-brand-200); }
+.dark .text-red-700, .dark .hover\:text-red-700:hover { color: var(--color-red-300); }
+.dark .text-red-800, .dark .text-red-900 { color: var(--color-red-200); }
+.dark .text-rose-700, .dark .hover\:text-rose-700:hover { color: var(--color-rose-300); }
+.dark .text-rose-800, .dark .text-rose-900 { color: var(--color-rose-200); }
+.dark .text-amber-700, .dark .hover\:text-amber-700:hover { color: var(--color-amber-300); }
+.dark .text-amber-800, .dark .text-amber-900 { color: var(--color-amber-200); }
+.dark .text-orange-700, .dark .hover\:text-orange-700:hover { color: var(--color-orange-300); }
+.dark .text-orange-800, .dark .text-orange-900 { color: var(--color-orange-200); }
+.dark .text-emerald-700, .dark .hover\:text-emerald-700:hover { color: var(--color-emerald-300); }
+.dark .text-emerald-800, .dark .text-emerald-900 { color: var(--color-emerald-200); }
+.dark .text-green-700, .dark .hover\:text-green-700:hover { color: var(--color-green-300); }
+.dark .text-green-800, .dark .text-green-900 { color: var(--color-green-200); }
+.dark .text-sky-700, .dark .hover\:text-sky-700:hover { color: var(--color-sky-300); }
+.dark .text-sky-800, .dark .text-sky-900 { color: var(--color-sky-200); }
+.dark .text-blue-700, .dark .hover\:text-blue-700:hover { color: var(--color-blue-300); }
+.dark .text-blue-800, .dark .text-blue-900 { color: var(--color-blue-200); }
+.dark .text-indigo-700, .dark .hover\:text-indigo-700:hover { color: var(--color-indigo-300); }
+.dark .text-indigo-800, .dark .text-indigo-900 { color: var(--color-indigo-200); }
+.dark .text-violet-700, .dark .hover\:text-violet-700:hover { color: var(--color-violet-300); }
+.dark .text-violet-800, .dark .text-violet-900 { color: var(--color-violet-200); }
+.dark .text-teal-700, .dark .hover\:text-teal-700:hover { color: var(--color-teal-300); }
+.dark .text-teal-800, .dark .text-teal-900 { color: var(--color-teal-200); }
+
 /* ── Base ─────────────────────────────────────────────────────────────── */
 @layer base {
   html {
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-slate-50 text-slate-800 font-sans;
+    @apply bg-slate-50 text-slate-800 font-sans transition-colors duration-300;
     -webkit-font-smoothing: antialiased;
   }
   ::selection {
@@ -92,3 +259,25 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Loading placeholder */
+@utility skeleton {
+  border-radius: 0.5rem;
+  background-image: linear-gradient(90deg, var(--color-slate-100) 0%, var(--color-slate-200) 50%, var(--color-slate-100) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Leaflet maps follow the theme */
+.leaflet-container.leaflet-container { font-family: inherit; background: var(--color-slate-100); }
+.dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6); }
+/* (prefixed with .leaflet-container to win over leaflet.css, which loads later) */
+.leaflet-container .leaflet-popup-content-wrapper, .leaflet-container .leaflet-popup-tip { background: var(--color-surface); color: var(--color-slate-800); box-shadow: var(--shadow-lift); }
+.leaflet-container .leaflet-popup-content { margin: 12px 14px; }
+.dark .leaflet-container .leaflet-bar a { background: var(--color-surface); color: var(--color-slate-800); border-color: var(--color-slate-200); }
+.dark .leaflet-container .leaflet-control-attribution { background: rgb(15 23 42 / 0.7); color: var(--color-slate-600); }
+.dark .leaflet-control-attribution a { color: var(--color-brand-400); }
+
+/* Map pins (divIcon, no image files needed) */
+.map-pin { position: relative; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pin, var(--color-brand-600)); box-shadow: 0 4px 10px rgb(0 0 0 / 0.35); border: 2px solid white; }
+.map-pin::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: white; }

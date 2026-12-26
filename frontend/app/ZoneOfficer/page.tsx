@@ -35,7 +35,7 @@ export default async function AllOfficers() {
                         <li key={officer.id}>
                             <Link
                                 href={`/ZoneOfficer/${officer.id}`}
-                                className="group flex items-center gap-4 rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft p-5 transition hover:-translate-y-0.5 hover:ring-brand-300 hover:shadow-lift"
+                                className="group flex items-center gap-4 rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft p-5 transition hover:-translate-y-0.5 hover:ring-brand-300 hover:shadow-lift"
                             >
                                 <Avatar name={officer.name} size="w-12 h-12" />
                                 <div className="flex-1 min-w-0">

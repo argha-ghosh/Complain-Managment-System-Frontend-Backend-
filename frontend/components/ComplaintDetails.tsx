@@ -1,7 +1,8 @@
-import { CalendarClock, CheckCircle2, Clock, MapPin, RefreshCw, Wrench, XCircle } from "lucide-react";
-import type { CitizenComplaint } from "@/lib/types";
+import { CalendarClock, CalendarX2, CheckCircle2, Clock, ExternalLink, MapPin, RefreshCw, Users, Wrench, XCircle } from "lucide-react";
+import { isOverdue, type CitizenComplaint } from "@/lib/types";
+import MiniMap from "@/components/MiniMap";
 import { uploadUrl } from "@/lib/api";
-import { Stars, StatusBadge, formatDate } from "@/components/ui";
+import { Stars, StatusBadge, formatDate, formatDay } from "@/components/ui";
 
 const STEPS = [
     { status: "Pending", label: "Reported", Icon: Clock },
@@ -45,7 +46,7 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
                                     <span className={`absolute top-5 right-1/2 w-full h-1 -translate-y-1/2 rounded-full ${done ? "bg-brand-500" : "bg-slate-200"}`} aria-hidden />
                                 )}
                                 <span
-                                    className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center ring-4 ring-white transition ${
+                                    className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center ring-4 ring-surface transition ${
                                         done ? "bg-brand-600 text-white shadow-glow" : "bg-slate-100 text-slate-400"
                                     } ${current && status !== "Resolved" ? "animate-pulse" : ""}`}
                                 >
@@ -58,7 +59,28 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
                 </ol>
             )}
 
+            {(complaint.upvoteCount ?? 0) > 0 && (
+                <p className="flex items-center gap-2 text-sm font-semibold text-brand-800">
+                    <Users className="w-4 h-4" />
+                    {complaint.upvoteCount} other {complaint.upvoteCount === 1 ? "person is" : "people are"} affected by this problem
+                </p>
+            )}
+
             <p className="text-slate-700 leading-relaxed whitespace-pre-line">{complaint.description}</p>
+
+            {complaint.latitude != null && complaint.longitude != null && (
+                <div className="space-y-2">
+                    <MiniMap id={complaint.complaintId} lat={complaint.latitude} lng={complaint.longitude} status={complaint.status} title={complaint.title} />
+                    <a
+                        href={`https://www.openstreetmap.org/?mlat=${complaint.latitude}&mlon=${complaint.longitude}#map=18/${complaint.latitude}/${complaint.longitude}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"
+                    >
+                        Open in OpenStreetMap <ExternalLink className="w-3 h-3" />
+                    </a>
+                </div>
+            )}
 
             {img && (
                 <a href={img} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl ring-1 ring-slate-200 bg-slate-50">
@@ -82,6 +104,15 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
                         <dd className="font-semibold text-slate-800">{formatDate(complaint.updatedAt)}</dd>
                     </div>
                 </div>
+                {complaint.dueDate && complaint.status !== "Resolved" && complaint.status !== "Rejected" && (
+                    <div className={`sm:col-span-2 flex items-center gap-3 rounded-xl px-4 py-3 ${isOverdue(complaint) ? "bg-red-50 text-red-700" : "bg-slate-50"}`}>
+                        <CalendarX2 className="w-5 h-5 opacity-60" />
+                        <div>
+                            <dt className="text-xs opacity-80">Target repair date</dt>
+                            <dd className="font-semibold">{formatDay(complaint.dueDate)}{isOverdue(complaint) ? " · overdue" : ""}</dd>
+                        </div>
+                    </div>
+                )}
             </dl>
 
             {complaint.feedback && (

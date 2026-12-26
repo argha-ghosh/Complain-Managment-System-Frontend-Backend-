@@ -16,6 +16,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { actorFromPassport } from '../activity/any-user.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { diskStorage, MulterError } from 'multer';
@@ -34,7 +35,10 @@ type EngineerRequest = Request & { user: { id: number } };
 /** Engineers may only touch their own data. */
 function assertSelf(req: EngineerRequest, id: number) {
   if (Number(req.user?.id) !== id) {
-    throw new HttpException('You can only access your own data', HttpStatus.FORBIDDEN);
+    throw new HttpException(
+      'You can only access your own data',
+      HttpStatus.FORBIDDEN,
+    );
   }
 }
 
@@ -72,8 +76,15 @@ export class FieldEngineerController {
   @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
   @Post('assign')
   @UsePipes(new ValidationPipe())
-  async assignComplaint(@Body() dto: AssignComplaintDto): Promise<object> {
-    return await this.fieldEngineerService.assignComplaint(dto);
+  async assignComplaint(
+    @Body() dto: AssignComplaintDto,
+    @Req()
+    req: Request & { user?: { userId?: number; id?: number; email?: string } },
+  ): Promise<object> {
+    return await this.fieldEngineerService.assignComplaint(
+      dto,
+      actorFromPassport(req.user),
+    );
   }
 
   @UseGuards(FieldEngineerAuthGuard)
@@ -82,7 +93,10 @@ export class FieldEngineerController {
     @Param('assignmentId', ParseIntPipe) assignmentId: number,
     @Req() req: EngineerRequest,
   ): Promise<object> {
-    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    await this.fieldEngineerService.assertOwnAssignment(
+      assignmentId,
+      Number(req.user.id),
+    );
     return await this.fieldEngineerService.getAssignmentById(assignmentId);
   }
 
@@ -94,7 +108,10 @@ export class FieldEngineerController {
     @Body() dto: UpdateAssignmentStatusDto,
     @Req() req: EngineerRequest,
   ): Promise<object> {
-    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    await this.fieldEngineerService.assertOwnAssignment(
+      assignmentId,
+      Number(req.user.id),
+    );
 
     return await this.fieldEngineerService.updateStatus(assignmentId, dto);
   }
@@ -125,7 +142,10 @@ export class FieldEngineerController {
     @Req() req: EngineerRequest,
     @Body('caption') caption?: string,
   ): Promise<object> {
-    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    await this.fieldEngineerService.assertOwnAssignment(
+      assignmentId,
+      Number(req.user.id),
+    );
     if (!file) {
       throw new HttpException('Image file is required', HttpStatus.BAD_REQUEST);
     }
@@ -143,7 +163,10 @@ export class FieldEngineerController {
     @Param('assignmentId', ParseIntPipe) assignmentId: number,
     @Req() req: EngineerRequest,
   ): Promise<object> {
-    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    await this.fieldEngineerService.assertOwnAssignment(
+      assignmentId,
+      Number(req.user.id),
+    );
     return await this.fieldEngineerService.getPhotosByAssignment(assignmentId);
   }
 
@@ -155,9 +178,16 @@ export class FieldEngineerController {
     @Body() dto: AddCommentDto,
     @Req() req: EngineerRequest,
   ): Promise<object> {
-    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    await this.fieldEngineerService.assertOwnAssignment(
+      assignmentId,
+      Number(req.user.id),
+    );
     // Read engineerId from the verified JWT payload — not from the request body
-    return await this.fieldEngineerService.addComment(assignmentId, dto, req.user.id);
+    return await this.fieldEngineerService.addComment(
+      assignmentId,
+      dto,
+      req.user.id,
+    );
   }
 
   @UseGuards(FieldEngineerAuthGuard)
@@ -166,7 +196,10 @@ export class FieldEngineerController {
     @Param('assignmentId', ParseIntPipe) assignmentId: number,
     @Req() req: EngineerRequest,
   ): Promise<object> {
-    await this.fieldEngineerService.assertOwnAssignment(assignmentId, Number(req.user.id));
+    await this.fieldEngineerService.assertOwnAssignment(
+      assignmentId,
+      Number(req.user.id),
+    );
     return await this.fieldEngineerService.getCommentsByAssignment(
       assignmentId,
     );

@@ -20,7 +20,7 @@ const COLUMNS = [
 
 export default function Footer() {
     return (
-        <footer className="relative mt-16 bg-slate-950 text-slate-400 overflow-hidden">
+        <footer className="theme-fixed relative mt-16 bg-slate-950 text-slate-400 overflow-hidden">
             <div aria-hidden className="absolute inset-0 bg-grid-light [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
             <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
                 <div>

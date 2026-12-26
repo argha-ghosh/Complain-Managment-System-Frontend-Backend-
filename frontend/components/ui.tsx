@@ -40,7 +40,7 @@ export function PageHeader({ icon, title, subtitle, action, eyebrow }: { icon?: 
 export function Card({ children, className = "", interactive = false }: { children: ReactNode; className?: string; interactive?: boolean }) {
     return (
         <div
-            className={`bg-white rounded-2xl ring-1 ring-slate-200/80 shadow-soft p-6 ${
+            className={`bg-surface rounded-2xl ring-1 ring-slate-200/80 shadow-soft p-6 ${
                 interactive ? "transition duration-200 hover:-translate-y-0.5 hover:shadow-lift hover:ring-brand-300" : ""
             } ${className}`}
         >
@@ -88,11 +88,36 @@ export function Spinner({ className = "w-5 h-5" }: { className?: string }) {
     return <Loader2 className={`animate-spin ${className}`} aria-hidden />;
 }
 
+/** Shimmering placeholder block */
+export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
+    return <div aria-hidden className={`skeleton ${className}`} />;
+}
+
+/** Placeholder rows shaped like a list of items, with the label kept for screen readers */
+export function SkeletonList({ rows = 3, label = "Loading…" }: { rows?: number; label?: ReactNode }) {
+    return (
+        <div role="status" className="divide-y divide-slate-100">
+            <span className="sr-only">{label}</span>
+            {Array.from({ length: rows }, (_, i) => (
+                <div key={i} className="flex items-center gap-4 py-4 first:pt-1 last:pb-1" style={{ opacity: 1 - i * 0.18 }}>
+                    <Skeleton className="w-11 h-11 !rounded-xl shrink-0" />
+                    <div className="flex-1 space-y-2">
+                        <Skeleton className={`h-4 ${["w-2/3", "w-1/2", "w-3/5"][i % 3]}`} />
+                        <Skeleton className={`h-3 ${["w-1/3", "w-2/5", "w-1/4"][i % 3]}`} />
+                    </div>
+                    <Skeleton className="hidden sm:block h-6 w-20 !rounded-full" />
+                </div>
+            ))}
+        </div>
+    );
+}
+
 export function EmptyState({ children, icon, loading }: { children: ReactNode; icon?: ReactNode; loading?: boolean }) {
+    if (loading) return <SkeletonList label={children} />;
     return (
         <div className="flex flex-col items-center justify-center text-center py-12 px-4 text-slate-500">
             <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3 [&>svg]:w-7 [&>svg]:h-7">
-                {loading ? <Spinner className="w-7 h-7" /> : icon ?? <Inbox />}
+                {icon ?? <Inbox />}
             </div>
             <div className="text-sm max-w-sm">{children}</div>
         </div>
@@ -102,7 +127,7 @@ export function EmptyState({ children, icon, loading }: { children: ReactNode; i
 /* ── Forms ───────────────────────────────────────────────────────────── */
 
 const baseInputClass =
-    "h-11 rounded-xl bg-white px-4 text-sm text-slate-800 placeholder:text-slate-400 ring-1 ring-slate-300 shadow-sm transition " +
+    "h-11 rounded-xl bg-surface px-4 text-sm text-slate-800 placeholder:text-slate-400 ring-1 ring-slate-300 shadow-sm transition " +
     "focus:outline-none focus:ring-2 focus:ring-brand-500 hover:ring-slate-400 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed " +
     "file:mr-3 file:my-1.5 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100";
 
@@ -142,8 +167,8 @@ type Variant = "primary" | "secondary" | "danger" | "ghost";
 const BUTTON_STYLES: Record<Variant, string> = {
     primary:
         "text-white bg-gradient-to-b from-brand-500 to-brand-700 shadow-glow hover:from-brand-600 hover:to-brand-800 disabled:from-brand-300 disabled:to-brand-400 disabled:shadow-none",
-    secondary: "text-slate-700 bg-white ring-1 ring-slate-300 shadow-sm hover:bg-slate-50 hover:ring-slate-400 disabled:opacity-50",
-    danger: "text-red-600 bg-white ring-1 ring-red-200 shadow-sm hover:bg-red-50 hover:ring-red-300 disabled:opacity-50",
+    secondary: "text-slate-700 bg-surface ring-1 ring-slate-300 shadow-sm hover:bg-slate-50 hover:ring-slate-400 disabled:opacity-50",
+    danger: "text-red-600 bg-surface ring-1 ring-red-200 shadow-sm hover:bg-red-50 hover:ring-red-300 disabled:opacity-50",
     ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50",
 };
 
@@ -248,11 +273,11 @@ export function StatCard({ label, value, icon, tone = "brand" }: { label: string
 export function Avatar({ name, src, size = "w-10 h-10" }: { name?: string; src?: string | null; size?: string }) {
     if (src) {
         // eslint-disable-next-line @next/next/no-img-element
-        return <img src={src} alt="" className={`${size} rounded-full object-cover ring-2 ring-white shadow-sm`} />;
+        return <img src={src} alt="" className={`${size} rounded-full object-cover ring-2 ring-surface shadow-sm`} />;
     }
     const initials = (name ?? "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
     return (
-        <div className={`${size} shrink-0 rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-white flex items-center justify-center text-sm font-bold ring-2 ring-white shadow-sm`}>
+        <div className={`${size} shrink-0 rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-white flex items-center justify-center text-sm font-bold ring-2 ring-surface shadow-sm`}>
             {initials}
         </div>
     );
@@ -294,7 +319,7 @@ export function Tabs<T extends string>({ value, onChange, options }: { value: T;
                         aria-selected={active}
                         onClick={() => onChange(o.value)}
                         className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold transition ${
-                            active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                            active ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
                         }`}
                     >
                         {o.label}

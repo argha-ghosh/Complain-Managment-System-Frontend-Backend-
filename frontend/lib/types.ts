@@ -19,8 +19,47 @@ export type CitizenComplaint = {
     citizenId?: number | null;
     citizen?: { id: number; name: string; email: string; phone?: string | null } | null;
     feedback?: Feedback | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    priority?: Priority;
+    /** YYYY-MM-DD */
+    dueDate?: string | null;
+    resolvedAt?: string | null;
+    /** How many other citizens said "me too" */
+    upvoteCount?: number;
     createdAt: string;
     updatedAt: string;
+};
+
+export type Priority = "Low" | "Medium" | "High" | "Urgent";
+export const PRIORITIES: Priority[] = ["Low", "Medium", "High", "Urgent"];
+
+/** Open (not Resolved/Rejected) and past its due date */
+export function isOverdue(c: Pick<CitizenComplaint, "dueDate" | "status">): boolean {
+    if (!c.dueDate || c.status === "Resolved" || c.status === "Rejected") return false;
+    return c.dueDate < new Date().toISOString().slice(0, 10);
+}
+
+export type TimelineEvent = {
+    id: number;
+    complaintId: number;
+    type: "created" | "status" | "assigned" | "priority" | "note" | "photo" | "feedback";
+    message: string;
+    actorRole?: "citizen" | "zone_officer" | "field_engineer" | "admin" | null;
+    actorName?: string | null;
+    createdAt: string;
+};
+
+export type Analytics = {
+    byMonth: { month: string; created: number; resolved: number }[];
+    byZone: { corporation: string; zone: string; total: number; open: number; resolved: number }[];
+    byStatus: Record<string, number>;
+    byPriority: Record<string, number>;
+    averageResolutionHours: number | null;
+    resolvedCount: number;
+    overdue: number;
+    engineers: { id: number; name: string; assigned: number; resolved: number; rating: number | null }[];
+    topUpvoted: { complaintId: number; title: string; zone: string; ward: string; status: string; upvotes: number }[];
 };
 
 export type Citizen = {

@@ -31,7 +31,11 @@ export class EngineerCommentEntity {
   assignment?: EngineerAssignmentEntity;
 
   // FK relation to FieldEngineerEntity for referential integrity and joins
-  @ManyToOne(() => FieldEngineerEntity, { onDelete: 'SET NULL', nullable: true, eager: false })
+  @ManyToOne(() => FieldEngineerEntity, {
+    onDelete: 'SET NULL',
+    nullable: true,
+    eager: false,
+  })
   @JoinColumn({ name: 'engineerId' })
   engineer?: FieldEngineerEntity;
 

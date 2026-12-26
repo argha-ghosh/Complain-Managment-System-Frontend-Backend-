@@ -401,3 +401,6 @@ dist
 
 # Private uploads (NID scans) — never commit
 /private/
+
+# User uploads (complaint and repair photos) — stored on the server, not in git
+/uploads/*

@@ -8,7 +8,11 @@ import {
   Min,
   Max,
   IsInt,
+  IsIn,
+  IsDateString,
+  ValidateIf,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class RegisterCitizenDto {
   @IsNotEmpty()
@@ -75,6 +79,35 @@ export class CreateCitizenComplaintDto {
   @IsNotEmpty()
   @IsString()
   description!: string;
+
+  // Optional map pin (sent as form-data strings, converted to numbers)
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Latitude must be a number' })
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Longitude must be a number' })
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
+}
+
+export const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'] as const;
+
+export class UpdatePriorityDto {
+  @IsNotEmpty()
+  @IsIn(PRIORITIES, { message: 'Priority must be Low, Medium, High or Urgent' })
+  priority!: string;
+
+  // null clears the deadline
+  @IsOptional()
+  @ValidateIf((o: UpdatePriorityDto) => o.dueDate !== null)
+  @IsDateString({}, { message: 'Due date must be a date (YYYY-MM-DD)' })
+  dueDate?: string | null;
 }
 
 export class UpdateComplaintStatusDto {

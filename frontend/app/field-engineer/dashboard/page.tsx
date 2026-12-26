@@ -7,6 +7,7 @@ import api, { apiErrorMessage, uploadUrl } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
 import type { Assignment } from "@/lib/types";
 import { Alert, Card, EmptyState, PageHeader, PageShell, StatCard, StatusBadge, Tabs, formatDate } from "@/components/ui";
+import { DueChip, PriorityBadge } from "@/components/Priority";
 
 const FILTERS = ["Open", "Assigned", "In Progress", "Resolved", "All"];
 
@@ -68,7 +69,7 @@ export default function FieldEngineerDashboard() {
                         <li key={a.assignmentId}>
                             <Link
                                 href={`/field-engineer/assignments/${a.assignmentId}`}
-                                className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft transition hover:-translate-y-0.5 hover:ring-brand-300 hover:shadow-lift"
+                                className="group flex h-full flex-col overflow-hidden rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft transition hover:-translate-y-0.5 hover:ring-brand-300 hover:shadow-lift"
                             >
                                 {img ? (
                                     // eslint-disable-next-line @next/next/no-img-element
@@ -81,6 +82,12 @@ export default function FieldEngineerDashboard() {
                                         <p className="text-xs font-semibold text-slate-400">Job #{a.assignmentId}</p>
                                         <StatusBadge status={a.status} />
                                     </div>
+                                    {a.complaint && (a.complaint.priority === "High" || a.complaint.priority === "Urgent" || a.complaint.dueDate) && a.status !== "Resolved" && (
+                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                            {(a.complaint.priority === "High" || a.complaint.priority === "Urgent") && <PriorityBadge priority={a.complaint.priority} />}
+                                            <DueChip complaint={a.complaint} />
+                                        </div>
+                                    )}
                                     <h3 className="mt-1 font-bold text-slate-900">{a.complaint?.title ?? `Complaint #${a.complaintId}`}</h3>
                                     <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
                                         <MapPin className="w-4 h-4 shrink-0" />

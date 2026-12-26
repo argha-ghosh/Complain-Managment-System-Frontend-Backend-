@@ -17,7 +17,7 @@ export default function NotFound() {
                     <Link href="/" className="inline-flex items-center gap-2 h-11 px-5 rounded-xl text-sm font-semibold text-white bg-gradient-to-b from-brand-500 to-brand-700 shadow-glow">
                         <ArrowLeft className="w-4 h-4" /> Back home
                     </Link>
-                    <Link href="/track" className="inline-flex items-center gap-2 h-11 px-5 rounded-xl text-sm font-semibold text-slate-700 bg-white ring-1 ring-slate-300">
+                    <Link href="/track" className="inline-flex items-center gap-2 h-11 px-5 rounded-xl text-sm font-semibold text-slate-700 bg-surface ring-1 ring-slate-300">
                         <Search className="w-4 h-4" /> Track a complaint
                     </Link>
                 </div>

@@ -1,7 +1,25 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+    // Don't advertise the framework in response headers
+    poweredByHeader: false,
+    // Self-contained server bundle for Docker / plain Node hosting (`node .next/standalone/server.js`).
+    // Vercel ignores it.
+    output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+    async headers() {
+        return [
+            {
+                source: "/:path*",
+                headers: [
+                    { key: "X-Content-Type-Options", value: "nosniff" },
+                    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+                    { key: "X-Frame-Options", value: "SAMEORIGIN" },
+                    // Geolocation is used by the "Use my location" button on the report form
+                    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+                ],
+            },
+        ];
+    },
 };
 
 export default nextConfig;

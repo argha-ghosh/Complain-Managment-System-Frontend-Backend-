@@ -5,7 +5,9 @@ import { PageHeader, PageShell } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Citizen complaints" };
 
-export default function ZoneOfficerCitizenComplaintsPage() {
+export default async function ZoneOfficerCitizenComplaintsPage({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
+    const { open } = await searchParams;
+    const openId = open && /^\d+$/.test(open) ? Number(open) : undefined;
     return (
         <PageShell>
             <PageHeader
@@ -14,7 +16,7 @@ export default function ZoneOfficerCitizenComplaintsPage() {
                 title="Citizen complaints"
                 subtitle="Problems reported by citizens — update their status and assign field engineers."
             />
-            <CitizenComplaintsManager />
+            <CitizenComplaintsManager openId={openId} />
         </PageShell>
     );
 }

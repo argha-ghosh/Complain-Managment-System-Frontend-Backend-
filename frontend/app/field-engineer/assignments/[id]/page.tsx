@@ -6,7 +6,9 @@ import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage, uploadUrl } from "@/lib/api";
 import type { Assignment } from "@/lib/types";
 import ComplaintDetails from "@/components/ComplaintDetails";
-import { ArrowLeft, Camera, CheckCircle2, ClipboardCheck, Info, MessageSquare, Pin, Upload, Wrench } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ClipboardCheck, History, Info, MessageSquare, Navigation, Pin, Upload, Wrench } from "lucide-react";
+import Timeline from "@/components/Timeline";
+import { DueChip, PriorityBadge } from "@/components/Priority";
 import PhotoPicker from "@/components/PhotoPicker";
 import { Alert, Button, Card, CardTitle, EmptyState, Input, PageShell, StatusBadge, TextArea, formatDate } from "@/components/ui";
 
@@ -26,6 +28,7 @@ export default function AssignmentPage() {
     const [photo, setPhoto] = useState<File | null>(null);
     const [caption, setCaption] = useState("");
     const [busy, setBusy] = useState(false);
+    const [historyKey, setHistoryKey] = useState(0);
 
     const load = useCallback(() => {
         api.get<Assignment>(`/field-engineer/assignment/${id}`)
@@ -44,7 +47,7 @@ export default function AssignmentPage() {
         setMessage("");
         setBusy(true);
         action
-            .then(() => { setMessage(done); load(); })
+            .then(() => { setMessage(done); load(); setHistoryKey((k) => k + 1); })
             .catch((err) => setError(apiErrorMessage(err, "Something went wrong.")))
             .finally(() => setBusy(false));
     }
@@ -98,8 +101,22 @@ export default function AssignmentPage() {
                                     <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">Field engineer job</p>
                                     <h1 className="text-2xl font-extrabold">Job #{assignment.assignmentId}</h1>
                                 </div>
-                                <StatusBadge status={assignment.status} />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {assignment.complaint && <PriorityBadge priority={assignment.complaint.priority} />}
+                                    {assignment.complaint && <DueChip complaint={assignment.complaint} />}
+                                    <StatusBadge status={assignment.status} />
+                                </div>
                             </div>
+                            {assignment.complaint?.latitude != null && assignment.complaint.longitude != null && (
+                                <a
+                                    href={`https://www.google.com/maps/dir/?api=1&destination=${assignment.complaint.latitude},${assignment.complaint.longitude}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="mb-6 flex items-center gap-3 rounded-xl bg-brand-50 ring-1 ring-brand-200 px-4 py-3 text-sm font-semibold text-brand-800 hover:bg-brand-100 transition"
+                                >
+                                    <Navigation className="w-5 h-5 text-brand-600" /> Get directions to the exact spot
+                                </a>
+                            )}
                             {assignment.notes && (
                                 <div className="flex gap-3 rounded-xl bg-sky-50 ring-1 ring-sky-200 px-4 py-3 mb-7 text-sm text-sky-900">
                                     <Info className="w-5 h-5 shrink-0 text-sky-600" />
@@ -128,7 +145,7 @@ export default function AssignmentPage() {
                                                     <img src={src} alt={p.caption || "Repair photo"} className="aspect-square w-full object-cover transition group-hover:scale-105" />
                                                 </a>
                                                 {p.caption && (
-                                                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900/75 to-transparent px-2.5 pb-2 pt-6 text-xs font-medium text-white">
+                                                    <figcaption className="theme-fixed absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900/75 to-transparent px-2.5 pb-2 pt-6 text-xs font-medium text-white">
                                                         {p.caption}
                                                     </figcaption>
                                                 )}
@@ -165,7 +182,7 @@ export default function AssignmentPage() {
                                             aria-checked={active}
                                             onClick={() => setStatus(value)}
                                             className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-xs font-semibold ring-1 transition ${
-                                                active ? "bg-brand-50 text-brand-800 ring-2 ring-brand-500" : "bg-white text-slate-500 ring-slate-200 hover:ring-slate-300"
+                                                active ? "bg-brand-50 text-brand-800 ring-2 ring-brand-500" : "bg-surface text-slate-500 ring-slate-200 hover:ring-slate-300"
                                             }`}
                                         >
                                             <Icon className="w-5 h-5" />
@@ -192,7 +209,7 @@ export default function AssignmentPage() {
                                         .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
                                         .map((c) => (
                                             <li key={c.commentId} className="relative">
-                                                <span className="absolute -left-[1.6rem] top-1 w-3 h-3 rounded-full bg-brand-500 ring-4 ring-white" />
+                                                <span className="absolute -left-[1.6rem] top-1 w-3 h-3 rounded-full bg-brand-500 ring-4 ring-surface" />
                                                 <p className="text-xs font-semibold text-slate-400">{formatDate(c.createdAt)}</p>
                                                 <p className="mt-1 text-sm text-slate-700 whitespace-pre-line">{c.comment}</p>
                                             </li>
@@ -202,6 +219,13 @@ export default function AssignmentPage() {
                                 <p className="text-sm text-slate-500">No notes yet.</p>
                             )}
                         </Card>
+
+                        {assignment.complaintId != null && (
+                            <Card>
+                                <CardTitle icon={<History />}>Complaint history</CardTitle>
+                                <Timeline complaintId={assignment.complaintId} refreshKey={historyKey} />
+                            </Card>
+                        )}
                     </div>
                 </div>
             )}

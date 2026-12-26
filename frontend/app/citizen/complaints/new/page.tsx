@@ -3,11 +3,21 @@
 import z from "zod";
 import { useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import type { LocationTree } from "@/lib/types";
+import type { CitizenComplaint, LocationTree } from "@/lib/types";
 import Link from "next/link";
-import { Camera, FileText, MapPin, Megaphone, Send } from "lucide-react";
+import { Camera, FileText, LocateFixed, MapPin, Megaphone, Send, Users } from "lucide-react";
+import dynamic from "next/dynamic";
+import UpvoteButton from "@/components/Upvote";
+import { useSessionUser } from "@/lib/useSession";
+import type { LatLng } from "@/components/maps";
+
+// Leaflet needs the browser, so the map loads on the client only
+const LocationPicker = dynamic(() => import("@/components/maps").then((m) => m.LocationPicker), {
+    ssr: false,
+    loading: () => <div className="h-72 rounded-xl skeleton" />,
+});
 import PhotoPicker from "@/components/PhotoPicker";
-import { Alert, Button, ButtonLink, Card, CardTitle, Field, Input, PageHeader, PageShell, Select, TextArea } from "@/components/ui";
+import { Alert, Button, ButtonLink, Card, CardTitle, Field, Input, PageHeader, PageShell, Select, StatusBadge, TextArea, formatDay } from "@/components/ui";
 
 const ComplaintSchema = z.object({
     corporation: z.string().min(1, "Select a city corporation"),
@@ -29,6 +39,29 @@ export default function NewCitizenComplaint() {
     const [error, setError] = useState("");
     const [createdId, setCreatedId] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
+    const [pin, setPin] = useState<LatLng | null>(null);
+    const [nearby, setNearby] = useState<CitizenComplaint[]>([]);
+    const [myUpvotes, setMyUpvotes] = useState<number[]>([]);
+    const me = useSessionUser();
+
+    // Open reports in the chosen ward, so people can say "me too" instead of filing a duplicate
+    useEffect(() => {
+        if (!corporation || !zone || !ward) return;
+        let stale = false;
+        Promise.all([
+            api.get<CitizenComplaint[]>("/citizen/map", { params: { corporation, zone, ward, open: true } }),
+            api.get<number[]>("/citizen/my-upvotes"),
+        ])
+            .then(([list, mine]) => {
+                if (stale) return;
+                setNearby(list.data);
+                setMyUpvotes(mine.data);
+            })
+            .catch(() => !stale && setNearby([]));
+        return () => {
+            stale = true;
+        };
+    }, [corporation, zone, ward]);
 
     useEffect(() => {
         api.get<LocationTree>("/citizen/locations")
@@ -57,6 +90,10 @@ export default function NewCitizenComplaint() {
         const data = new FormData();
         Object.entries(result.data).forEach(([k, v]) => data.append(k, v));
         if (image) data.append("image", image);
+        if (pin) {
+            data.append("latitude", pin.lat.toFixed(6));
+            data.append("longitude", pin.lng.toFixed(6));
+        }
 
         setLoading(true);
         api.post("/citizen/complaint/submit", data)
@@ -65,6 +102,7 @@ export default function NewCitizenComplaint() {
                 setTitle("");
                 setDescription("");
                 setImage(null);
+                setPin(null);
             })
             .catch((err) => setError(apiErrorMessage(err, "Could not submit the complaint.")))
             .finally(() => setLoading(false));
@@ -121,6 +159,44 @@ export default function NewCitizenComplaint() {
                             </Select>
                         </Field>
                     </div>
+                </Card>
+
+                {ward && nearby.length > 0 && (
+                    <Card className="ring-amber-200 animate-fade-up">
+                        <CardTitle icon={<Users />} action={<span className="text-xs text-slate-400">{nearby.length} open in {ward}</span>}>Already reported nearby?</CardTitle>
+                        <p className="-mt-3 mb-4 text-sm text-slate-500">If your problem is one of these, press <b>Me too</b> instead — reports with more people affected get fixed sooner.</p>
+                        <ul className="divide-y divide-slate-100">
+                            {nearby.slice(0, 5).map((c) => {
+                                const mine = myUpvotes.includes(c.complaintId);
+                                return (
+                                    <li key={c.complaintId} className="flex flex-wrap items-center gap-3 py-3">
+                                        <div className="flex-1 min-w-48">
+                                            <p className="font-semibold text-slate-800">{c.title}</p>
+                                            <p className="text-xs text-slate-500">#{c.complaintId} · reported {formatDay(c.createdAt)}</p>
+                                        </div>
+                                        <StatusBadge status={c.status} />
+                                        <UpvoteButton
+                                            size="sm"
+                                            complaintId={c.complaintId}
+                                            count={c.upvoteCount ?? 0}
+                                            upvoted={mine}
+                                            disabled={!me}
+                                            onChange={({ upvoted, count }) => {
+                                                setMyUpvotes((u) => (upvoted ? [...u, c.complaintId] : u.filter((x) => x !== c.complaintId)));
+                                                setNearby((list) => list.map((x) => (x.complaintId === c.complaintId ? { ...x, upvoteCount: count } : x)));
+                                            }}
+                                        />
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </Card>
+                )}
+
+                <Card>
+                    <CardTitle icon={<LocateFixed />} action={<span className="text-xs text-slate-400">Optional · recommended</span>}>Pin it on the map</CardTitle>
+                    <p className="-mt-3 mb-4 text-sm text-slate-500">An exact pin helps the engineer find the spot without searching.</p>
+                    <LocationPicker value={pin} onChange={setPin} />
                 </Card>
 
                 <Card>

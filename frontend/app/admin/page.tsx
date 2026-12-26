@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, BarChart3, ClipboardList, HardHat, Landmark, Mail, ShieldCheck, Star, MapPinned } from "lucide-react";
+import { ArrowRight, BarChart3, ClipboardList, HardHat, Landmark, Mail, ShieldCheck, Star, MapPinned, Map as MapIcon } from "lucide-react";
 import api, { apiErrorMessage } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
 import type { CitizenComplaint } from "@/lib/types";
@@ -12,6 +12,8 @@ type Overview = { admins: number; officers: number; engineers: number; complaint
 
 const SECTIONS = [
     { href: "/admin/complaints", Icon: ClipboardList, tone: "brand" as const, title: "Citizen complaints", text: "Review complaints, change status and assign engineers." },
+    { href: "/admin/analytics", Icon: BarChart3, tone: "indigo" as const, title: "Analytics", text: "Charts by month, zone and priority; engineer performance." },
+    { href: "/map", Icon: MapIcon, tone: "brand" as const, title: "Problem map", text: "Every pinned complaint on a map of Dhaka." },
     { href: "/admin/officers", Icon: ShieldCheck, tone: "sky" as const, title: "Zone officers", text: "Add and remove zone officer accounts." },
     { href: "/admin/zones", Icon: MapPinned, tone: "sky" as const, title: "Zone roster", text: "Record which officer covers which zone." },
     { href: "/admin/engineers", Icon: HardHat, tone: "amber" as const, title: "Field engineers", text: "Register engineers who carry out repairs." },
@@ -123,7 +125,7 @@ export default function AdminDashboard() {
                     <Link
                         key={href}
                         href={href}
-                        className="group flex flex-col rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft p-6 transition hover:-translate-y-0.5 hover:ring-brand-300 hover:shadow-lift"
+                        className="group flex flex-col rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft p-6 transition hover:-translate-y-0.5 hover:ring-brand-300 hover:shadow-lift"
                     >
                         <IconTile tone={tone}><Icon /></IconTile>
                         <h2 className="mt-4 font-bold text-slate-900">{title}</h2>

@@ -6,6 +6,7 @@ import api, { apiErrorMessage } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
 import type { RosterEntry } from "@/lib/types";
 import { Alert, Avatar, Badge, Button, Card, CardTitle, EmptyState, Field, Input, PageHeader, PageShell } from "@/components/ui";
+import { confirmDialog } from "@/components/feedback";
 
 // The admin's zone roster: a simple list of who covers which zone.
 // Backed by /admin/officers (the admin_zone_officer table), separate from zone officer accounts.
@@ -108,8 +109,8 @@ function RosterRow({ entry, onChanged, onError }: { entry: RosterEntry; onChange
             .finally(() => setBusy(false));
     }
 
-    function remove() {
-        if (!confirm(`Remove ${entry.name} (${entry.zone}) from the roster?`)) return;
+    async function remove() {
+        if (!(await confirmDialog({ title: `Remove ${entry.name}?`, message: `${entry.zone} will no longer list them in the zone roster.`, confirmLabel: "Remove", danger: true }))) return;
         setBusy(true);
         api.delete(`/admin/officer/${entry.id}`)
             .then(onChanged)

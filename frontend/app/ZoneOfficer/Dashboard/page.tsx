@@ -121,7 +121,7 @@ export default function ZoneOfficerDashboard() {
                             <Link
                                 key={href}
                                 href={href}
-                                className="group flex items-center gap-4 rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft p-4 transition hover:ring-brand-300 hover:shadow-lift"
+                                className="group flex items-center gap-4 rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft p-4 transition hover:ring-brand-300 hover:shadow-lift"
                             >
                                 <IconTile className="w-11 h-11"><Icon /></IconTile>
                                 <div className="flex-1 min-w-0">

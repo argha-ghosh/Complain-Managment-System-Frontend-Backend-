@@ -85,7 +85,7 @@ function Done({ role, title, children }: { role: Role; title: string; children: 
 function Note({ Icon, title, children }: { Icon: LucideIcon; title: string; children: ReactNode }) {
     return (
         <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-6 text-center">
-            <span className="mx-auto w-14 h-14 rounded-2xl bg-white ring-1 ring-slate-200 text-slate-500 flex items-center justify-center">
+            <span className="mx-auto w-14 h-14 rounded-2xl bg-surface ring-1 ring-slate-200 text-slate-500 flex items-center justify-center">
                 <Icon className="w-7 h-7" />
             </span>
             <h3 className="mt-4 text-lg font-bold text-slate-900">{title}</h3>
@@ -419,7 +419,7 @@ function AdminSetupForm() {
                                 aria-checked={form.gender === g}
                                 onClick={() => setForm((f) => ({ ...f, gender: g }))}
                                 className={`h-12 rounded-xl text-sm font-semibold capitalize transition ${
-                                    form.gender === g ? "bg-brand-50 text-brand-800 ring-2 ring-brand-500" : "bg-white text-slate-600 ring-1 ring-slate-300 hover:ring-slate-400"
+                                    form.gender === g ? "bg-brand-50 text-brand-800 ring-2 ring-brand-500" : "bg-surface text-slate-600 ring-1 ring-slate-300 hover:ring-slate-400"
                                 }`}
                             >
                                 {g}

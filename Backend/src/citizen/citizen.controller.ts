@@ -15,6 +15,7 @@ import {
   HttpStatus,
   ParseIntPipe,
   Req,
+  Query,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -29,14 +30,23 @@ import {
   CreateCitizenComplaintDto,
   UpdateComplaintStatusDto,
   CreateFeedbackDto,
+  UpdatePriorityDto,
 } from './DTO/citizen.dto';
+import { actorFromPassport } from '../activity/any-user.guard';
+
+type StaffRequest = Request & {
+  user?: { userId?: number; id?: number; email?: string };
+};
 
 type CitizenRequest = Request & { user: { id: number; email: string } };
 
 /** Citizens may only touch their own data. */
 function assertSelf(req: CitizenRequest, id: number) {
   if (Number(req.user?.id) !== id) {
-    throw new HttpException('You can only access your own data', HttpStatus.FORBIDDEN);
+    throw new HttpException(
+      'You can only access your own data',
+      HttpStatus.FORBIDDEN,
+    );
   }
 }
 
@@ -159,8 +169,38 @@ export class CitizenController {
   async updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateComplaintStatusDto,
+    @Req() req: StaffRequest,
   ): Promise<object> {
-    return await this.citizenService.updateComplaintStatus(id, dto);
+    return await this.citizenService.updateComplaintStatus(
+      id,
+      dto,
+      actorFromPassport(req.user),
+    );
+  }
+
+  // PATCH /citizen/complaint/:id/priority  { priority, dueDate? }
+  @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
+  @Patch('complaint/:id/priority')
+  async updatePriority(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdatePriorityDto,
+    @Req() req: StaffRequest,
+  ): Promise<object> {
+    return await this.citizenService.updatePriority(
+      id,
+      dto,
+      actorFromPassport(req.user),
+    );
+  }
+
+  // POST /citizen/complaint/:id/upvote — toggles "me too"
+  @UseGuards(CitizenAuthGuard)
+  @Post('complaint/:id/upvote')
+  async toggleUpvote(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: CitizenRequest,
+  ): Promise<object> {
+    return await this.citizenService.toggleUpvote(id, Number(req.user.id));
   }
 
   // ────────────────────────────────────────────────────────────────────────────
@@ -174,7 +214,10 @@ export class CitizenController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: CitizenRequest,
   ): Promise<object> {
-    const complaint = await this.citizenService.assertOwnComplaint(id, Number(req.user.id));
+    const complaint = await this.citizenService.assertOwnComplaint(
+      id,
+      Number(req.user.id),
+    );
     if (complaint.status !== 'Pending') {
       throw new HttpException(
         'Only Pending complaints can be withdrawn',
@@ -197,7 +240,10 @@ export class CitizenController {
     @Req() req: CitizenRequest,
   ): Promise<object> {
     dto.citizenId = Number(req.user.id);
-    await this.citizenService.assertOwnComplaint(dto.complaintId, dto.citizenId);
+    await this.citizenService.assertOwnComplaint(
+      dto.complaintId,
+      dto.citizenId,
+    );
     return await this.citizenService.createFeedback(dto);
   }
 
@@ -228,6 +274,36 @@ export class CitizenController {
   @Get('locations')
   getLocations(): object {
     return this.citizenService.getLocationTree();
+  }
+
+  // GET /citizen/my-upvotes → complaint ids the signed-in citizen said "me too" to
+  @UseGuards(CitizenAuthGuard)
+  @Get('my-upvotes')
+  async myUpvotes(@Req() req: CitizenRequest): Promise<number[]> {
+    return await this.citizenService.myUpvotes(Number(req.user.id));
+  }
+
+  // GET /citizen/map — public; pinned complaints, or every complaint in an area
+  @Get('map')
+  async publicMap(
+    @Query('corporation') corporation?: string,
+    @Query('zone') zone?: string,
+    @Query('ward') ward?: string,
+    @Query('open') open?: string,
+  ): Promise<object> {
+    return await this.citizenService.publicComplaints({
+      corporation,
+      zone,
+      ward,
+      open: open === 'true',
+    });
+  }
+
+  // GET /citizen/analytics — charts for officers and admins
+  @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
+  @Get('analytics')
+  async analytics(): Promise<object> {
+    return await this.citizenService.analytics();
   }
 
   // NOTE: Keep this generic :id route LAST to avoid intercepting named routes above

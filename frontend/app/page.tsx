@@ -34,7 +34,7 @@ export default async function Home() {
 
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-[1.1fr_0.9fr] gap-14 items-center">
                     <div className="animate-fade-up">
-                        <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 shadow-sm">
+                        <span className="inline-flex items-center gap-2 rounded-full bg-surface/80 px-3 py-1 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 shadow-sm">
                             <span className="w-2 h-2 rounded-full bg-brand-500 animate-pulse" />
                             Dhaka North &amp; South City Corporations
                         </span>
@@ -56,7 +56,7 @@ export default async function Home() {
                             </Link>
                             <Link
                                 href="/track"
-                                className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-slate-800 bg-white ring-1 ring-slate-300 shadow-sm hover:ring-slate-400 hover:bg-slate-50 transition"
+                                className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-slate-800 bg-surface ring-1 ring-slate-300 shadow-sm hover:ring-slate-400 hover:bg-slate-50 transition"
                             >
                                 <Search className="w-4 h-4" /> Track a complaint
                             </Link>
@@ -73,7 +73,7 @@ export default async function Home() {
                     {/* Illustrative status card */}
                     <div className="relative hidden md:block" aria-hidden>
                         <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-brand-200/60 to-amber-100/60 blur-2xl" />
-                        <div className="relative animate-float rounded-3xl bg-white/90 backdrop-blur ring-1 ring-slate-200 shadow-lift p-6">
+                        <div className="relative animate-float rounded-3xl bg-surface/90 backdrop-blur ring-1 ring-slate-200 shadow-lift p-6">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold text-slate-400">Complaint #1042</span>
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 px-2.5 py-1 text-xs font-semibold">
@@ -115,7 +115,7 @@ export default async function Home() {
                         { label: "Being repaired", value: stats ? stats.pending + stats.inProgress : "—" },
                         { label: stats?.averageRating ? "Average repair rating" : "Wards covered", value: stats?.averageRating ? `${stats.averageRating} / 5` : stats?.areas ?? "—" },
                     ].map((s) => (
-                        <div key={s.label} className="bg-white px-6 py-6 text-center">
+                        <div key={s.label} className="bg-surface px-6 py-6 text-center">
                             <p className="text-3xl font-extrabold text-slate-900 tabular-nums">{s.value}</p>
                             <p className="mt-1 text-sm text-slate-500">{s.label}</p>
                         </div>
@@ -137,7 +137,7 @@ export default async function Home() {
                 </div>
                 <ol className="mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     {STEPS.map(({ Icon, title, text }, i) => (
-                        <li key={title} className="relative rounded-2xl bg-white ring-1 ring-slate-200 shadow-soft p-6">
+                        <li key={title} className="relative rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft p-6">
                             <span className="absolute top-5 right-6 text-5xl font-extrabold text-slate-100 select-none">{i + 1}</span>
                             <IconTile>
                                 <Icon />
@@ -160,7 +160,7 @@ export default async function Home() {
                         Reporting takes a couple of minutes. You&apos;ll get a complaint number straight away.
                     </p>
                     <div className="mt-8 flex flex-wrap justify-center gap-3">
-                        <Link href="/register" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-brand-950 bg-white hover:bg-brand-50 transition">
+                        <Link href="/register" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-brand-950 bg-surface hover:bg-brand-50 transition">
                             Create a free account <ArrowRight className="w-4 h-4" />
                         </Link>
                         <Link href="/login" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-white ring-1 ring-white/30 hover:bg-white/10 transition">

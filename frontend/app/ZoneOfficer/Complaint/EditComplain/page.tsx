@@ -5,6 +5,7 @@ import { FilePlus2, MapPin, Search, Trash2 } from "lucide-react";
 import { Alert, Button, ButtonLink, Card, EmptyState, Field, Input, PageHeader, PageShell, Select, StatusBadge } from "@/components/ui";
 import api, { apiErrorMessage } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
+import { confirmDialog } from "@/components/feedback";
 
 type Complaint = {
     complaintId: number;
@@ -86,11 +87,11 @@ export default function Complaints() {
     }
 
     // Axios Call — DELETE /zone-officer/delete-complaint/:id
-    function deleteComplaint(complaintId: number) {
+    async function deleteComplaint(complaintId: number) {
         setDeleteSuccess("");
         setDeleteError("");
 
-        if (!confirm(`Delete complaint #${complaintId}?`)) return;
+        if (!(await confirmDialog({ title: `Delete report #${complaintId}?`, message: "This cannot be undone.", confirmLabel: "Delete", danger: true }))) return;
 
         api.delete(`/zone-officer/delete-complaint/${complaintId}`)
             .then(() => {

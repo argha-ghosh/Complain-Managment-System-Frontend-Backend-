@@ -6,8 +6,11 @@ import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import type { CitizenComplaint } from "@/lib/types";
 import ComplaintDetails from "@/components/ComplaintDetails";
-import { ArrowLeft, Send, Star, Undo2 } from "lucide-react";
+import { ArrowLeft, History, Send, Star, Undo2 } from "lucide-react";
+import Timeline from "@/components/Timeline";
+import { toast } from "@/components/feedback";
 import { Alert, Button, Card, CardTitle, EmptyState, Field, PageShell, TextArea } from "@/components/ui";
+import { confirmDialog } from "@/components/feedback";
 
 const RATING_WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
 
@@ -21,6 +24,7 @@ export default function CitizenComplaintPage() {
     const [comment, setComment] = useState("");
     const [feedbackError, setFeedbackError] = useState("");
     const [busy, setBusy] = useState(false);
+    const [historyKey, setHistoryKey] = useState(0);
 
     const load = useCallback(() => {
         api.get<CitizenComplaint>(`/citizen/complaint/track/${id}`)
@@ -39,16 +43,23 @@ export default function CitizenComplaintPage() {
         }
         setBusy(true);
         api.post("/citizen/feedback", { complaintId: Number(id), rating, ...(comment.trim() ? { comment: comment.trim() } : {}) })
-            .then(load)
+            .then(() => {
+                toast.success("Thanks for your feedback!");
+                load();
+                setHistoryKey((k) => k + 1);
+            })
             .catch((err) => setFeedbackError(apiErrorMessage(err, "Could not send feedback.")))
             .finally(() => setBusy(false));
     }
 
-    function withdraw() {
-        if (!confirm("Withdraw this complaint? This cannot be undone.")) return;
+    async function withdraw() {
+        if (!(await confirmDialog({ title: "Withdraw this report?", message: "It will be removed for good and officers will no longer see it.", confirmLabel: "Withdraw report", danger: true }))) return;
         setBusy(true);
         api.delete(`/citizen/complaint/${id}`)
-            .then(() => router.push("/citizen/dashboard"))
+            .then(() => {
+                toast.success("Report withdrawn.");
+                router.push("/citizen/dashboard");
+            })
             .catch((err) => setError(apiErrorMessage(err, "Could not withdraw the complaint.")))
             .finally(() => setBusy(false));
     }
@@ -79,7 +90,7 @@ export default function CitizenComplaintPage() {
                         </Card>
 
                         {complaint.status === "Resolved" && !complaint.feedback && (
-                            <Card className="sm:!p-8 ring-amber-200 bg-gradient-to-br from-white to-amber-50/60">
+                            <Card className="sm:!p-8 ring-amber-200 bg-gradient-to-br from-surface to-amber-50/60">
                                 <CardTitle icon={<Star />}>How was the repair?</CardTitle>
                                 <form onSubmit={submitFeedback} className="space-y-5">
                                     <div className="flex flex-wrap items-center gap-4">
@@ -111,6 +122,11 @@ export default function CitizenComplaintPage() {
                                 </form>
                             </Card>
                         )}
+
+                        <Card className="sm:!p-8">
+                            <CardTitle icon={<History />}>History</CardTitle>
+                            <Timeline complaintId={complaint.complaintId} refreshKey={historyKey} />
+                        </Card>
                     </>
                 )}
             </div>

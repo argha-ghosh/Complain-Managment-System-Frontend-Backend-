@@ -17,6 +17,8 @@ import {
   UpdateAssignmentStatusDto,
 } from './DTO/field-engineer.dto';
 import { requireEnvValue } from '../common/jwt-secret';
+import { ActivityService, complaintLink } from '../activity/activity.service';
+import type { Actor } from '../activity/any-user.guard';
 
 @Injectable()
 export class FieldEngineerService {
@@ -35,6 +37,8 @@ export class FieldEngineerService {
 
     @InjectRepository(CitizenComplaintEntity)
     private readonly citizenComplaintRepository: Repository<CitizenComplaintEntity>,
+
+    private readonly activity: ActivityService,
   ) {}
 
   private sanitizeEngineer(
@@ -135,6 +139,7 @@ export class FieldEngineerService {
   // ── Assign Complaint to Engineer (Admin use)
   async assignComplaint(
     dto: AssignComplaintDto,
+    actor?: Actor | null,
   ): Promise<EngineerAssignmentEntity> {
     const engineer = await this.engineerRepository.findOneBy({
       id: dto.engineerId,
@@ -183,6 +188,36 @@ export class FieldEngineerService {
         { status: 'In Progress' },
       );
     }
+
+    const id = dto.complaintId;
+    await this.activity.log(
+      id,
+      'assigned',
+      `Assigned to ${engineer.name}${dto.notes ? ` — "${dto.notes}"` : ''}`,
+      actor,
+    );
+    if (complaint.status === 'Pending') {
+      await this.activity.log(
+        id,
+        'status',
+        'Status changed from Pending to In Progress',
+        actor,
+      );
+    }
+    await this.activity.notify(
+      'field_engineer',
+      engineer.id,
+      `New job: complaint #${id}`,
+      `${complaint.title} — ${complaint.zone}, ${complaint.ward}`,
+      `/field-engineer/assignments/${saved.assignmentId}`,
+    );
+    await this.activity.notify(
+      'citizen',
+      complaint.citizenId,
+      `Report #${id}: engineer assigned`,
+      `An engineer is now assigned to "${complaint.title}".`,
+      complaintLink.citizen(id),
+    );
     return saved;
   }
 
@@ -246,7 +281,14 @@ export class FieldEngineerService {
       caption,
     });
 
-    return await this.photoRepository.save(photo);
+    const saved = await this.photoRepository.save(photo);
+    await this.activity.log(
+      assignment.complaintId,
+      'photo',
+      caption ? `Repair photo added: "${caption}"` : 'Repair photo added',
+      { role: 'field_engineer', id: assignment.engineerId },
+    );
+    return saved;
   }
 
   // ── Add Comment
@@ -271,7 +313,12 @@ export class FieldEngineerService {
       engineerId, // from JWT payload — not from request body
     });
 
-    return await this.commentRepository.save(comment);
+    const saved = await this.commentRepository.save(comment);
+    await this.activity.log(assignment.complaintId, 'note', dto.comment, {
+      role: 'field_engineer',
+      id: engineerId,
+    });
+    return saved;
   }
 
   // ── Update Assignment Status (Mark In Progress / Resolved)
@@ -289,17 +336,58 @@ export class FieldEngineerService {
       );
     }
 
+    const previousJob = assignment.status;
     assignment.status = dto.status;
     await this.assignmentRepository.save(assignment);
 
     // Keep the citizen's complaint status in step with the repair work
     if (assignment.complaintId) {
+      const complaintId = assignment.complaintId;
+      const engineer: Actor = {
+        role: 'field_engineer',
+        id: assignment.engineerId,
+      };
+      const complaint = await this.citizenComplaintRepository.findOneBy({
+        complaintId,
+      });
       const complaintStatus =
         dto.status === 'Resolved' ? 'Resolved' : 'In Progress';
       await this.citizenComplaintRepository.update(
-        { complaintId: assignment.complaintId },
-        { status: complaintStatus },
+        { complaintId },
+        {
+          status: complaintStatus,
+          resolvedAt:
+            complaintStatus === 'Resolved'
+              ? (complaint?.resolvedAt ?? new Date())
+              : null,
+        },
       );
+      if (previousJob !== dto.status) {
+        await this.activity.log(
+          complaintId,
+          'status',
+          `Engineer marked the job ${dto.status}`,
+          engineer,
+        );
+      }
+      if (complaint && complaint.status !== complaintStatus) {
+        await this.activity.notify(
+          'citizen',
+          complaint.citizenId,
+          `Report #${complaintId}: ${complaintStatus}`,
+          complaintStatus === 'Resolved'
+            ? `"${complaint.title}" is fixed. Tell us how the repair went.`
+            : `Work has started on "${complaint.title}".`,
+          complaintLink.citizen(complaintId),
+        );
+        if (complaintStatus === 'Resolved') {
+          await this.activity.notifyStaff(
+            `Complaint #${complaintId} resolved`,
+            `${complaint.title} — ${complaint.zone}, ${complaint.ward}`,
+            complaintId,
+          );
+        }
+      }
     }
     return {
       message: `Assignment ${assignmentId} status updated to "${dto.status}"`,

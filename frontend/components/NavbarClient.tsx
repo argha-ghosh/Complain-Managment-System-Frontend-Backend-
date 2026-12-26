@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { LogIn, LogOut, Menu, X } from "lucide-react";
-import { clearSession, ROLE_LABEL, ROLE_LOGIN, type Role } from "@/lib/api";
+import { LayoutDashboard, LogIn, LogOut, Menu, X } from "lucide-react";
+import { clearSession, ROLE_HOME, ROLE_LABEL, ROLE_LOGIN, type Role } from "@/lib/api";
 import { ROLE_PROFILE } from "@/lib/roles";
+import { ThemeToggle } from "@/components/theme";
+import NotificationBell from "@/components/NotificationBell";
 import { useHasToken, useSessionRole, useSessionUser } from "@/lib/useSession";
 import Logo from "@/components/Logo";
 import { Avatar } from "@/components/ui";
@@ -20,41 +22,17 @@ function useHasTokenCookie() {
     );
 }
 
-// `also` marks sub-pages that belong to this link (e.g. a complaint's detail page)
-type NavLink = { href: string; label: string; exact?: boolean; also?: RegExp };
+type NavLink = { href: string; label: string; exact?: boolean };
 
-// Links shown to each logged-in role
-const ROLE_LINKS: Record<Role, NavLink[]> = {
-    zone_officer: [
-        { href: "/ZoneOfficer/Dashboard", label: "Dashboard" },
-        { href: "/ZoneOfficer/CitizenComplaints", label: "Citizen Complaints" },
-        { href: "/ZoneOfficer/Complaint/EditComplain", label: "My Reports" },
-        { href: "/ZoneOfficer", label: "Officers", exact: true, also: /^\/ZoneOfficer\/(\d+|EditOfficer)/ },
-    ],
-    citizen: [
-        { href: "/citizen/dashboard", label: "My Complaints", also: /^\/citizen\/complaints\/\d+/ },
-        { href: "/citizen/complaints/new", label: "Report a Problem" },
-        { href: "/track", label: "Track" },
-    ],
-    field_engineer: [{ href: "/field-engineer/dashboard", label: "My Jobs", also: /^\/field-engineer\/assignments\// }],
-    admin: [
-        { href: "/admin", label: "Overview", exact: true },
-        { href: "/admin/complaints", label: "Complaints" },
-        { href: "/admin/officers", label: "Officers" },
-        { href: "/admin/engineers", label: "Engineers" },
-        { href: "/admin/admins", label: "Admins" },
-        { href: "/admin/mail", label: "Mail" },
-    ],
-};
-
+// The public site; signed-in members reach their own pages through the workspace button
 const PUBLIC_LINKS: NavLink[] = [
     { href: "/", label: "Home", exact: true },
+    { href: "/map", label: "Problem Map" },
     { href: "/track", label: "Track a Complaint" },
     { href: "/About", label: "About" },
 ];
 
 function isActive(pathname: string, link: NavLink) {
-    if (link.also?.test(pathname)) return true;
     return link.exact ? pathname === link.href : pathname === link.href || pathname.startsWith(link.href + "/");
 }
 
@@ -76,7 +54,7 @@ export default function Navbar() {
     const loggedIn = hasToken && !!user && hasCookie;
     // Sessions saved before roles existed were zone officer logins
     const role: Role | null = loggedIn ? storedRole ?? "zone_officer" : null;
-    const links = role ? ROLE_LINKS[role] : PUBLIC_LINKS;
+    const links = PUBLIC_LINKS;
 
     // Expired cookie but leftover localStorage → clean it up
     useEffect(() => {
@@ -96,9 +74,9 @@ export default function Navbar() {
         }`;
 
     return (
-        <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-slate-200/80">
+        <header className="sticky top-0 z-50 bg-surface/80 backdrop-blur-lg border-b border-slate-200/80">
             <nav className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-                <Logo compact={links.length > 4} />
+                <Logo compact={!!role} />
 
                 {/* Desktop */}
                 <div className="hidden lg:flex items-center gap-1">
@@ -109,9 +87,17 @@ export default function Navbar() {
                     ))}
                 </div>
 
-                <div className="hidden lg:flex items-center gap-3">
+                <div className="hidden lg:flex items-center gap-2">
+                    <ThemeToggle />
                     {role && user ? (
                         <>
+                            <NotificationBell />
+                            <Link
+                                href={ROLE_HOME[role]}
+                                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-brand-700 bg-brand-50 ring-1 ring-brand-200 hover:bg-brand-100 transition whitespace-nowrap"
+                            >
+                                <LayoutDashboard className="w-4 h-4" /> My workspace
+                            </Link>
                             <Link
                                 href={ROLE_PROFILE[role]}
                                 className={`flex items-center gap-2.5 pl-3 pr-2 py-1 border-l border-slate-200 rounded-r-lg transition hover:bg-slate-50 ${pathname === ROLE_PROFILE[role] ? "bg-brand-50/70" : ""}`}
@@ -119,7 +105,7 @@ export default function Navbar() {
                                 aria-label="My profile"
                             >
                                 <Avatar name={user.name || user.email} size="w-9 h-9" />
-                                <div className={`leading-tight ${links.length > 3 ? "hidden xl:block" : ""}`}>
+                                <div className="leading-tight hidden xl:block">
                                     <p className="text-sm font-semibold text-slate-800 max-w-40 truncate">{user.name || user.email}</p>
                                     <p className="text-xs text-brand-700 font-medium">{ROLE_LABEL[role]}</p>
                                 </div>
@@ -147,8 +133,11 @@ export default function Navbar() {
                 </div>
 
                 {/* Mobile toggle */}
+                <div className="lg:hidden flex items-center gap-1">
+                <ThemeToggle />
+                {role && user && <NotificationBell />}
                 <button
-                    className="lg:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+                    className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
                     onClick={() => setMenuOpen((o) => !o)}
                     aria-expanded={menuOpen}
                     aria-controls="mobile-menu"
@@ -156,11 +145,12 @@ export default function Navbar() {
                 >
                     {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
+                </div>
             </nav>
 
             {/* Mobile menu */}
             {menuOpen && (
-                <div id="mobile-menu" className="lg:hidden border-t border-slate-200 bg-white animate-fade-up">
+                <div id="mobile-menu" className="lg:hidden border-t border-slate-200 bg-surface animate-fade-up">
                     <div className="px-4 py-4 space-y-1">
                         {role && user && (
                             <Link href={ROLE_PROFILE[role]} className="flex items-center gap-3 px-3 pb-3 mb-2 border-b border-slate-100">
@@ -169,6 +159,11 @@ export default function Navbar() {
                                     <p className="font-semibold text-slate-800">{user.name || user.email}</p>
                                     <p className="text-xs text-brand-700 font-medium">{ROLE_LABEL[role]} · My profile</p>
                                 </div>
+                            </Link>
+                        )}
+                        {role && (
+                            <Link href={ROLE_HOME[role]} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-brand-700 bg-brand-50">
+                                <LayoutDashboard className="w-4 h-4" /> My workspace
                             </Link>
                         )}
                         {links.map((l) => (

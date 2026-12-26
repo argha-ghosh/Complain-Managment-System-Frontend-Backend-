@@ -3,7 +3,7 @@ import { ROLE_HOME, ROLE_LOGIN, roleForPath, type Role } from "./lib/roles";
 
 // Pages anyone can open (exact match)
 const publicRoutes = [
-    "/", "/About", "/track",
+    "/", "/About", "/track", "/map",
     "/login", "/register",
 ];
 

@@ -8,6 +8,7 @@ import type { Admin } from "@/lib/types";
 import AdminForm from "@/components/AdminForm";
 import { ChevronRight, Landmark, Search, Trash2, UserPlus, Users } from "lucide-react";
 import { Alert, Avatar, Badge, Button, Card, CardTitle, EmptyState, Input, PageHeader, PageShell } from "@/components/ui";
+import { confirmDialog } from "@/components/feedback";
 
 export default function AdminsPage() {
     const [admins, setAdmins] = useState<Admin[] | null>(null);
@@ -31,8 +32,8 @@ export default function AdminsPage() {
         return () => clearTimeout(t);
     }, [query, load]);
 
-    function remove(a: Admin) {
-        if (!confirm(`Delete admin ${a.name}?`)) return;
+    async function remove(a: Admin) {
+        if (!(await confirmDialog({ title: `Delete admin ${a.name}?`, message: "They will no longer be able to sign in. This cannot be undone.", confirmLabel: "Delete admin", danger: true }))) return;
         api.delete(`/admin/delete/${a.id}`)
             .then(() => load(query))
             .catch((err) => setError(apiErrorMessage(err, "Could not delete admin.")));

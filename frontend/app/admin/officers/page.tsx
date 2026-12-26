@@ -6,6 +6,7 @@ import api, { apiErrorMessage } from "@/lib/api";
 import type { ZoneOfficer } from "@/lib/types";
 import { MapPinned, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, PageShell } from "@/components/ui";
+import { confirmDialog } from "@/components/feedback";
 
 // Mirrors the backend's CreateZoneOfficerDto
 const OfficerSchema = z.object({
@@ -56,8 +57,8 @@ export default function AdminOfficersPage() {
             .finally(() => setLoading(false));
     }
 
-    function remove(o: ZoneOfficer) {
-        if (!confirm(`Delete zone officer ${o.name}? Their own complaints are deleted too.`)) return;
+    async function remove(o: ZoneOfficer) {
+        if (!(await confirmDialog({ title: `Delete zone officer ${o.name}?`, message: "Their account and the complaints they filed are deleted too. This cannot be undone.", confirmLabel: "Delete officer", danger: true }))) return;
         api.delete(`/zone-officer/delete-zone-officer/${o.id}`)
             .then(load)
             .catch((err) => setError(apiErrorMessage(err, "Could not delete the officer.")));

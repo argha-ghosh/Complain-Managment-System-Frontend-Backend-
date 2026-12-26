@@ -5,11 +5,13 @@ import {
   ManyToOne,
   JoinColumn,
   OneToOne,
+  OneToMany,
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { CitizenEntity } from './citizen.entity';
 import { FeedbackEntity } from './feedback.entity';
+import { ComplaintUpvoteEntity } from './complaint-upvote.entity';
 
 @Entity('citizen_complaint')
 export class CitizenComplaintEntity {
@@ -38,6 +40,30 @@ export class CitizenComplaintEntity {
 
   @Column({ default: 'Pending' })
   status?: string; // Pending | In Progress | Resolved | Rejected
+
+  // ── Map pin (optional)
+  @Column({ type: 'double precision', nullable: true })
+  latitude?: number | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  longitude?: number | null;
+
+  // ── Triage, set by officers/admins
+  @Column({ default: 'Medium' })
+  priority?: string; // Low | Medium | High | Urgent
+
+  @Column({ type: 'date', nullable: true })
+  dueDate?: string | null;
+
+  // Set when the status becomes Resolved; used for "time to fix"
+  @Column({ type: 'timestamptz', nullable: true })
+  resolvedAt?: Date | null;
+
+  @OneToMany(() => ComplaintUpvoteEntity, (u) => u.complaint)
+  upvotes?: ComplaintUpvoteEntity[];
+
+  // Filled by queries that count upvotes
+  upvoteCount?: number;
 
   // ── Citizen FK
   @Column({ nullable: true })
