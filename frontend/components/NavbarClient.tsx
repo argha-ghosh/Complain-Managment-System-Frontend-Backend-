@@ -127,11 +127,11 @@ export default function Navbar() {
                         </>
                     ) : (
                         <>
-                            <Link href="/citizen/register" className="h-9 px-3 inline-flex items-center rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
+                            <Link href="/register" className="h-9 px-3 inline-flex items-center rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
                                 Sign up
                             </Link>
                             <Link
-                                href="/#portals"
+                                href="/login"
                                 className="h-9 px-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-b from-brand-500 to-brand-700 shadow-glow hover:from-brand-600 hover:to-brand-800 transition"
                             >
                                 <LogIn className="w-4 h-4" /> Log in
@@ -177,8 +177,8 @@ export default function Navbar() {
                                 </button>
                             ) : (
                                 <div className="grid grid-cols-2 gap-2">
-                                    <Link href="/citizen/register" className="text-center px-3 py-2 rounded-lg text-sm font-semibold ring-1 ring-slate-300 text-slate-700">Sign up</Link>
-                                    <Link href="/#portals" className="text-center px-3 py-2 rounded-lg text-sm font-semibold text-white bg-brand-600">Log in</Link>
+                                    <Link href="/register" className="text-center px-3 py-2 rounded-lg text-sm font-semibold ring-1 ring-slate-300 text-slate-700">Sign up</Link>
+                                    <Link href="/login" className="text-center px-3 py-2 rounded-lg text-sm font-semibold text-white bg-brand-600">Log in</Link>
                                 </div>
                             )}
                         </div>

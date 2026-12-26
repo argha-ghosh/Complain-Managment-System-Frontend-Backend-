@@ -49,7 +49,7 @@ export default function AdminEngineersPage() {
         setLoading(true);
         api.post("/field-engineer/register", { ...rest, ...(phone ? { phone } : {}), ...(specialization ? { specialization } : {}) })
             .then(() => {
-                setSuccess(`Engineer ${rest.name} registered. They can now log in at /field-engineer/login.`);
+                setSuccess(`Engineer ${rest.name} registered. They can now sign in as a field engineer.`);
                 setForm(empty);
                 load();
             })

@@ -3,18 +3,15 @@ import Logo from "@/components/Logo";
 
 const COLUMNS = [
     {
-        title: "Portals",
+        title: "Account",
         links: [
-            { href: "/citizen/login", label: "Citizens" },
-            { href: "/login", label: "Zone Officers" },
-            { href: "/field-engineer/login", label: "Field Engineers" },
-            { href: "/admin/login", label: "Administrators" },
+            { href: "/login", label: "Sign in" },
+            { href: "/register", label: "Create an account" },
         ],
     },
     {
-        title: "Get started",
+        title: "Explore",
         links: [
-            { href: "/citizen/register", label: "Create an account" },
             { href: "/track", label: "Track a complaint" },
             { href: "/About", label: "About the project" },
         ],

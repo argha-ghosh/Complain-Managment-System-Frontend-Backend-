@@ -5,8 +5,6 @@ import {
     CheckCircle2,
     ClipboardList,
     HardHat,
-    House,
-    Landmark,
     MapPin,
     Search,
     ShieldCheck,
@@ -21,13 +19,6 @@ const STEPS = [
     { Icon: ShieldCheck, title: "An officer reviews it", text: "The zone officer checks your report and assigns a field engineer to the job." },
     { Icon: Wrench, title: "An engineer fixes it", text: "The engineer posts notes and photos from the site as the repair moves along." },
     { Icon: Star, title: "You rate the fix", text: "When the job is marked resolved, you're told — and you can rate the repair." },
-];
-
-const PORTALS = [
-    { Icon: House, tone: "brand" as const, title: "Citizens", text: "Report road and drainage problems and follow them until they're fixed.", login: "/citizen/login", signup: "/citizen/register" },
-    { Icon: ShieldCheck, tone: "sky" as const, title: "Zone Officers", text: "Review complaints in your zone and send engineers to fix them.", login: "/login", signup: "/ZoneOfficer/SignUp" },
-    { Icon: HardHat, tone: "amber" as const, title: "Field Engineers", text: "See the repair jobs assigned to you and report progress with photos.", login: "/field-engineer/login" },
-    { Icon: Landmark, tone: "indigo" as const, title: "Administrators", text: "Manage officers, engineers and admins for the city corporation.", login: "/admin/login" },
 ];
 
 export default async function Home() {
@@ -57,7 +48,7 @@ export default async function Home() {
                         </p>
                         <div className="mt-9 flex flex-wrap gap-3">
                             <Link
-                                href="/citizen/register"
+                                href="/register"
                                 className="group inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-white bg-gradient-to-b from-brand-500 to-brand-700 shadow-glow hover:from-brand-600 hover:to-brand-800 transition"
                             >
                                 Report a problem
@@ -158,46 +149,8 @@ export default async function Home() {
                 </ol>
             </section>
 
-            {/* ── Portals ── */}
-            <section id="portals" className="scroll-mt-20 bg-white border-y border-slate-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-24">
-                    <div className="text-center max-w-2xl mx-auto">
-                        <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-700">Sign in</p>
-                        <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold">Choose your portal</h2>
-                        <p className="mt-4 text-slate-600">Each role has its own space with just the tools it needs.</p>
-                    </div>
-                    <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {PORTALS.map(({ Icon, tone, title, text, login, signup }) => (
-                            <div
-                                key={title}
-                                className="group flex flex-col rounded-2xl bg-slate-50/60 ring-1 ring-slate-200 p-6 transition duration-200 hover:bg-white hover:-translate-y-1 hover:shadow-lift hover:ring-brand-300"
-                            >
-                                <IconTile tone={tone}>
-                                    <Icon />
-                                </IconTile>
-                                <h3 className="mt-5 text-lg font-bold">{title}</h3>
-                                <p className="mt-2 text-sm text-slate-600 flex-1 leading-relaxed">{text}</p>
-                                <div className="mt-6 flex flex-wrap items-center gap-2">
-                                    <Link
-                                        href={login}
-                                        className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-brand-700 transition"
-                                    >
-                                        Log in <ArrowRight className="w-4 h-4" />
-                                    </Link>
-                                    {signup && (
-                                        <Link href={signup} className="h-10 px-3 inline-flex items-center rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
-                                            Sign up
-                                        </Link>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
             {/* ── Call to action ── */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-24">
+            <section className="max-w-7xl mx-auto px-4 sm:px-6">
                 <div className="relative isolate overflow-hidden rounded-3xl bg-brand-950 px-8 py-14 sm:px-14 text-center">
                     <div aria-hidden className="absolute inset-0 -z-10 bg-grid-light [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
                     <div aria-hidden className="absolute -top-24 left-1/2 -translate-x-1/2 -z-10 w-[40rem] h-72 rounded-full bg-brand-500/40 blur-3xl" />
@@ -207,11 +160,11 @@ export default async function Home() {
                         Reporting takes a couple of minutes. You&apos;ll get a complaint number straight away.
                     </p>
                     <div className="mt-8 flex flex-wrap justify-center gap-3">
-                        <Link href="/citizen/register" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-brand-950 bg-white hover:bg-brand-50 transition">
+                        <Link href="/register" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-brand-950 bg-white hover:bg-brand-50 transition">
                             Create a free account <ArrowRight className="w-4 h-4" />
                         </Link>
-                        <Link href="/track" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-white ring-1 ring-white/30 hover:bg-white/10 transition">
-                            Track a complaint
+                        <Link href="/login" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-white ring-1 ring-white/30 hover:bg-white/10 transition">
+                            Sign in
                         </Link>
                     </div>
                 </div>

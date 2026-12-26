@@ -10,12 +10,12 @@ export const ROLE_HOME: Record<Role, string> = {
     admin: "/admin",
 };
 
-/** Each role's login page. */
+/** The shared sign-in page, with each role preselected. */
 export const ROLE_LOGIN: Record<Role, string> = {
-    zone_officer: "/login",
-    citizen: "/citizen/login",
-    field_engineer: "/field-engineer/login",
-    admin: "/admin/login",
+    zone_officer: "/login?role=zone_officer",
+    citizen: "/login?role=citizen",
+    field_engineer: "/login?role=field_engineer",
+    admin: "/login?role=admin",
 };
 
 export const ROLE_LABEL: Record<Role, string> = {

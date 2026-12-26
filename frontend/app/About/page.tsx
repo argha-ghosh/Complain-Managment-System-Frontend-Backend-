@@ -121,7 +121,7 @@ export default async function AboutPage() {
                     ))}
                 </div>
                 <Link
-                    href="/citizen/register"
+                    href="/register"
                     className="mt-14 inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-white bg-gradient-to-b from-brand-500 to-brand-700 shadow-glow hover:from-brand-600 hover:to-brand-800 transition"
                 >
                     Report a problem <ArrowRight className="w-4 h-4" />

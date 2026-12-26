@@ -4,14 +4,21 @@ import { ROLE_HOME, ROLE_LOGIN, roleForPath, type Role } from "./lib/roles";
 // Pages anyone can open (exact match)
 const publicRoutes = [
     "/", "/About", "/track",
-    "/login", "/ZoneOfficer/SignUp",
-    "/citizen/login", "/citizen/register",
-    "/field-engineer/login",
-    "/admin/login", "/admin/setup",
+    "/login", "/register",
 ];
 
+// Old sign-in / sign-up addresses → the shared pages
+const LEGACY: Record<string, string> = {
+    "/citizen/login": "/login?role=citizen",
+    "/field-engineer/login": "/login?role=field_engineer",
+    "/admin/login": "/login?role=admin",
+    "/citizen/register": "/register?role=citizen",
+    "/ZoneOfficer/SignUp": "/register?role=zone_officer",
+    "/admin/setup": "/register?role=admin",
+};
+
 // Login / sign-up pages — a logged-in user is sent to their home instead
-const authRoutes = publicRoutes.filter((r) => r.includes("login") || r.includes("SignUp") || r.includes("register") || r.includes("setup"));
+const authRoutes = ["/login", "/register"];
 
 function isRole(value: string | undefined): value is Role {
     return !!value && value in ROLE_HOME;
@@ -23,6 +30,10 @@ export function proxy(request: NextRequest) {
     // Sessions saved before roles existed were zone officer logins
     const role: Role | null = token ? (isRole(roleCookie) ? roleCookie : "zone_officer") : null;
     const { pathname } = request.nextUrl;
+
+    if (LEGACY[pathname]) {
+        return NextResponse.redirect(new URL(LEGACY[pathname], request.url));
+    }
 
     // Logged in and opening a login/sign-up page → your own home
     if (role && authRoutes.includes(pathname)) {
