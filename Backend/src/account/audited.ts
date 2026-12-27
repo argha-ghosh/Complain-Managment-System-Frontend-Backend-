@@ -80,5 +80,12 @@ export const bodyField =
   (field: string) =>
   (req: AuditRequest): string | undefined => {
     const value = (req.body as Record<string, unknown> | undefined)?.[field];
-    return value == null ? undefined : String(value as string).slice(0, 200);
+    if (value == null) return undefined;
+    const text =
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+        ? String(value)
+        : JSON.stringify(value);
+    return text.slice(0, 200);
   };

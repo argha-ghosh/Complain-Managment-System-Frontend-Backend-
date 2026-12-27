@@ -17,7 +17,6 @@ export function applyTestEnv() {
     TYPEORM_SYNC: 'false',
     JWT_SECRET: 'test-jwt-secret-not-for-production',
     ADMIN_JWT_SECRET: 'test-admin-jwt-secret-not-for-production',
-    SESSION_SECRET: 'test-session-secret',
     CORS_ORIGIN: 'http://localhost:5000',
     FRONTEND_URL: 'http://localhost:5000',
     // Nothing leaves the machine

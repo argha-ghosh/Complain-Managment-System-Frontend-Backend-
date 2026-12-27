@@ -23,7 +23,7 @@ the same way.
    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
    ```
 
-   Run it three times: for `JWT_SECRET`, `ADMIN_JWT_SECRET` and `SESSION_SECRET`.
+   Run it twice: for `JWT_SECRET` and `ADMIN_JWT_SECRET`.
 3. For email (officer sign-up codes and the admin mail page), create a Gmail
    **App Password**: Google Account → Security → 2-Step Verification → App passwords.
 
@@ -56,7 +56,7 @@ nothing to run by hand.
    | `NODE_ENV` | `production` |
    | `DATABASE_URL` | the database URL from step 2 |
    | `DB_SSL` | `true` (use `false` only with Render's *internal* URL if TLS errors appear) |
-   | `JWT_SECRET`, `ADMIN_JWT_SECRET`, `SESSION_SECRET` | the three new secrets |
+   | `JWT_SECRET`, `ADMIN_JWT_SECRET` | the two new secrets |
    | `CORS_ORIGIN` | your website address, e.g. `https://dhaka-drainage.vercel.app` (comma-separate several) |
    | `GMAIL_USER`, `GMAIL_PASSWORD` | the Gmail address and App Password |
    | `FRONTEND_URL` | your website address; used for links in emails (reset, confirm, notifications) |
@@ -167,7 +167,7 @@ Run this with that database's settings in the environment.
 
 ## 8. Security checklist
 
-- [ ] New, long, random `JWT_SECRET`, `ADMIN_JWT_SECRET` and `SESSION_SECRET` (all different).
+- [ ] New, long, random `JWT_SECRET` and `ADMIN_JWT_SECRET` (different from each other).
 - [ ] `.env` files and `Backend/private/` are **not** in git (`.gitignore` already covers them).
 - [ ] `CORS_ORIGIN` lists only your website's address.
 - [ ] `TYPEORM_SYNC` is unset in production.

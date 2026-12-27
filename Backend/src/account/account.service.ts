@@ -285,7 +285,7 @@ export class AccountService {
         idToken: credential,
         audience: process.env.GOOGLE_CLIENT_ID.trim(),
       });
-      payload = ticket.getPayload() as typeof payload;
+      payload = ticket.getPayload();
     } catch (err) {
       this.logger.warn(`Google token rejected: ${String(err)}`);
     }

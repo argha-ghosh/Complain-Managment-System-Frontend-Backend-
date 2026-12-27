@@ -38,6 +38,8 @@ import {
 const CLOSED = ['Resolved', 'Rejected'];
 const PRIORITY_RANK = ['Low', 'Medium', 'High', 'Urgent'];
 
+import { CORPORATIONS, type CorporationInfo } from './locations.data';
+
 @Injectable()
 export class CitizenService {
   constructor(
@@ -212,6 +214,7 @@ export class CitizenService {
       corporation: dto.corporation,
       zone: dto.zone,
       ward: dto.ward,
+      area: dto.area?.trim() || null,
       title: dto.title,
       description: dto.description,
       imageUrl: imageUrl ?? undefined,
@@ -1191,58 +1194,10 @@ export class CitizenService {
   }
 
   // ── Step 11: Get Location Tree
-  // Static location data — replace with DB table later if needed
+  // Real zones and wards with the areas each covers (see locations.data.ts)
 
-  getLocationTree(): object {
-    return {
-      corporations: [
-        {
-          name: 'Dhaka North City Corporation',
-          zones: [
-            {
-              name: 'Zone-1',
-              wards: ['Ward-1', 'Ward-2', 'Ward-3', 'Ward-4', 'Ward-5'],
-            },
-            {
-              name: 'Zone-2',
-              wards: ['Ward-6', 'Ward-7', 'Ward-8', 'Ward-9', 'Ward-10'],
-            },
-            {
-              name: 'Zone-3',
-              wards: ['Ward-11', 'Ward-12', 'Ward-13', 'Ward-14', 'Ward-15'],
-            },
-            {
-              name: 'Zone-4',
-              wards: ['Ward-16', 'Ward-17', 'Ward-18', 'Ward-19', 'Ward-20'],
-            },
-          ],
-        },
-        {
-          name: 'Dhaka South City Corporation',
-          zones: [
-            {
-              name: 'Zone-1',
-              wards: ['Ward-1', 'Ward-2', 'Ward-3', 'Ward-4', 'Ward-5'],
-            },
-            {
-              name: 'Zone-2',
-              wards: ['Ward-6', 'Ward-7', 'Ward-8', 'Ward-9', 'Ward-10'],
-            },
-            {
-              name: 'Zone-3',
-              wards: ['Ward-11', 'Ward-12', 'Ward-13', 'Ward-14', 'Ward-15'],
-            },
-          ],
-        },
-        {
-          name: 'Chattogram City Corporation',
-          zones: [
-            { name: 'Zone-1', wards: ['Ward-1', 'Ward-2', 'Ward-3', 'Ward-4'] },
-            { name: 'Zone-2', wards: ['Ward-5', 'Ward-6', 'Ward-7', 'Ward-8'] },
-          ],
-        },
-      ],
-    };
+  getLocationTree(): { corporations: CorporationInfo[] } {
+    return { corporations: CORPORATIONS };
   }
 
   // ── Helper: Find citizen by email (for auth module use)

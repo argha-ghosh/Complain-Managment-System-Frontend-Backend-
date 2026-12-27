@@ -107,7 +107,7 @@ export class AiService {
         this.logger.warn('Claude declined to triage a report');
         return null;
       }
-      return (response.parsed_output as z.infer<T> | null) ?? null;
+      return response.parsed_output ?? null;
     } catch (err) {
       if (err instanceof Anthropic.RateLimitError) {
         this.logger.warn('Claude rate limit reached');

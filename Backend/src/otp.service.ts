@@ -2,10 +2,16 @@ import { Injectable } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import { randomInt } from 'crypto';
 
+/** Wrong guesses allowed per code before it is thrown away. */
+const MAX_ATTEMPTS = 5;
+
 @Injectable()
 export class OtpService {
-  // Temporary in-memory OTP store (use Redis for production)
-  private otpStore: Map<string, { otp: string; expiresAt: number }> = new Map();
+  // Codes live in memory for 5 minutes; a restart simply means asking for a new one
+  private otpStore: Map<
+    string,
+    { otp: string; expiresAt: number; attempts: number }
+  > = new Map();
 
   // Reuse one transporter instance instead of recreating on every call
   private readonly transporter = nodemailer.createTransport({
@@ -23,10 +29,12 @@ export class OtpService {
 
   async sendOtp(email: string): Promise<void> {
     const otp = this.generateOtp();
+    this.pruneExpired();
 
     this.otpStore.set(email, {
       otp,
       expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
+      attempts: 0,
     });
 
     await this.transporter.sendMail({
@@ -51,7 +59,12 @@ export class OtpService {
       this.otpStore.delete(email);
       return false;
     }
-    if (record.otp !== otp) return false;
+    if (record.otp !== otp) {
+      // A 6-digit code can't be guessed in 5 tries; after that a new code is needed
+      record.attempts += 1;
+      if (record.attempts >= MAX_ATTEMPTS) this.otpStore.delete(email);
+      return false;
+    }
     this.otpStore.delete(email);
     // Remember that this email was verified so a follow-up request
     // (e.g. sign-up) can confirm it server-side.
@@ -61,6 +74,17 @@ export class OtpService {
 
   // Emails that passed OTP verification recently (email -> expiry timestamp)
   private verifiedStore: Map<string, number> = new Map();
+
+  /** Drops codes and verifications nobody used, so the maps can't grow forever. */
+  private pruneExpired(): void {
+    const now = Date.now();
+    for (const [email, record] of this.otpStore) {
+      if (record.expiresAt < now) this.otpStore.delete(email);
+    }
+    for (const [email, expiresAt] of this.verifiedStore) {
+      if (expiresAt < now) this.verifiedStore.delete(email);
+    }
+  }
 
   /** Returns true (and forgets the email) if it was OTP-verified in the last 15 minutes. */
   consumeVerifiedEmail(email: string): boolean {

@@ -12,6 +12,7 @@ export type CitizenComplaint = {
     corporation: string;
     zone: string;
     ward: string;
+    area?: string | null;
     title: string;
     description: string;
     imageUrl?: string | null;
@@ -194,6 +195,17 @@ export type Admin = {
     profile?: AdminProfile | null;
 };
 
-export type LocationTree = {
-    corporations: { name: string; zones: { name: string; wards: string[] }[] }[];
+export type WardInfo = { name: string; areas: string[] };
+export type ZoneInfo = { name: string; label: string; wards: WardInfo[] };
+export type CorporationInfo = { name: string; short: string; zones: ZoneInfo[] };
+export type LocationTree = { corporations: CorporationInfo[] };
+
+/** What the backend worked out from a map pin; any part can be missing. */
+export type LocatedPlace = {
+    corporation: string | null;
+    zone: string | null;
+    ward: string | null;
+    area: string | null;
+    names: string[];
+    inside: boolean;
 };

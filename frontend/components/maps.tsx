@@ -38,7 +38,7 @@ function pinIcon(L: typeof import("leaflet"), color: string) {
 
 /* ── Picker: click, drag or use GPS to place one pin ─────────────────── */
 
-export function LocationPicker({ value, onChange, height = "h-72" }: { value: LatLng | null; onChange: (v: LatLng | null) => void; height?: string }) {
+export function LocationPicker({ value, onChange, height = "h-72", center }: { value: LatLng | null; onChange: (v: LatLng | null) => void; height?: string; center?: LatLng }) {
     const box = useRef<HTMLDivElement>(null);
     const map = useRef<LeafletMap | null>(null);
     const marker = useRef<Marker | null>(null);
@@ -69,6 +69,15 @@ export function LocationPicker({ value, onChange, height = "h-72" }: { value: La
             marker.current = null;
         };
     }, []);
+
+    // Without a pin yet, follow the chosen city (e.g. jump to Chattogram)
+    useEffect(() => {
+        if (!center || value) return;
+        const timer = setTimeout(() => map.current?.setView([center.lat, center.lng], 12), 0);
+        return () => clearTimeout(timer);
+        // Only when the city changes, not on every pin move
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [center?.lat, center?.lng]);
 
     // Keep the marker in step with `value`
     useEffect(() => {

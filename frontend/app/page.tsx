@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, Camera, Clock, MapPin, Users } from "lucide-react";
 import { getPublicStats } from "@/lib/publicStats";
 import { getT } from "@/lib/i18n.server";
+import DhakaStreet from "@/components/art/DhakaStreet";
+import { FixArt, MapPinArt, RateArt, ReportArt, ReviewArt } from "@/components/art/StepArt";
 
 const REPORTABLE = [
     "Potholes and broken road surface",
@@ -13,10 +15,10 @@ const REPORTABLE = [
 ];
 
 const STEPS = [
-    { title: "You report it", text: "Choose the city corporation, zone and ward, say what's wrong and add a photo. You get a complaint number straight away." },
-    { title: "An officer reviews it", text: "The zone officer for that area checks the report, sets how urgent it is and gives it to a field engineer." },
-    { title: "An engineer fixes it", text: "The engineer posts notes and photos from the site, so you can see the work moving." },
-    { title: "You rate the repair", text: "When it's marked fixed you're told, and you can say whether the job was done well." },
+    { Art: ReportArt, title: "You report it", text: "Choose the city corporation, zone and ward, say what's wrong and add a photo. You get a complaint number straight away." },
+    { Art: ReviewArt, title: "An officer reviews it", text: "The zone officer for that area checks the report, sets how urgent it is and gives it to a field engineer." },
+    { Art: FixArt, title: "An engineer fixes it", text: "The engineer posts notes and photos from the site, so you can see the work moving." },
+    { Art: RateArt, title: "You rate the repair", text: "When it's marked fixed you're told, and you can say whether the job was done well." },
 ];
 
 const TIPS = [
@@ -43,7 +45,7 @@ export default async function Home() {
         <>
             {/* ── Hero: the two things people come here to do ── */}
             <section className="border-b border-slate-200 bg-surface">
-                <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20 grid lg:grid-cols-[1.25fr_1fr] gap-12 lg:gap-16">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 lg:pt-20 pb-6 grid lg:grid-cols-[1.25fr_1fr] gap-12 lg:gap-16">
                     <div>
                         <span className="road-mark" aria-hidden />
                         <p className="mt-4 text-sm font-semibold text-brand-700">{t("Dhaka North & South City Corporations")}</p>
@@ -103,6 +105,8 @@ export default async function Home() {
                         </p>
                     </div>
                 </div>
+                {/* Original drawing of a Dhaka street, full width under the hero */}
+                <DhakaStreet className="block w-full h-[200px] sm:h-[260px] lg:h-[330px]" />
             </section>
 
             {/* ── Live numbers ── */}
@@ -133,11 +137,14 @@ export default async function Home() {
                 <h2 className="font-display text-3xl font-bold">{t("What happens after you report")}</h2>
                 <p className="mt-2 text-slate-600 max-w-2xl">{t("Everyone involved sees the same complaint, so nothing gets lost between offices.")}</p>
                 <ol className="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8">
-                    {STEPS.map(({ title, text }, i) => (
-                        <li key={title} className="border-t-2 border-slate-900 pt-4">
-                            <p className="font-display text-2xl font-bold text-brand-700">{i + 1}</p>
-                            <h3 className="mt-1 font-bold">{t(title)}</h3>
-                            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{t(text)}</p>
+                    {STEPS.map(({ Art, title, text }, i) => (
+                        <li key={title}>
+                            <Art />
+                            <div className="mt-4 border-t-2 border-slate-900 pt-4">
+                                <p className="font-display text-2xl font-bold text-brand-700">{i + 1}</p>
+                                <h3 className="mt-1 font-bold">{t(title)}</h3>
+                                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{t(text)}</p>
+                            </div>
                         </li>
                     ))}
                 </ol>
@@ -163,9 +170,12 @@ export default async function Home() {
             {/* ── Closing prompt ── */}
             <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
                 <div className="flex flex-wrap items-center justify-between gap-6 rounded-lg border border-slate-200 bg-surface px-6 py-7 sm:px-8">
-                    <div>
+                    <div className="flex items-center gap-5">
+                        <MapPinArt className="hidden sm:block w-28 h-auto shrink-0" />
+                        <div>
                         <h2 className="text-xl font-bold">{t("Seen a problem on your street?")}</h2>
                         <p className="mt-1 text-slate-600">{t("It takes about two minutes. You don't need to know which office is responsible.")}</p>
+                        </div>
                     </div>
                     <div className="flex flex-wrap gap-3">
                         <Link href="/citizen/complaints/new" className="inline-flex items-center h-11 px-5 rounded-md font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors">

@@ -19,7 +19,8 @@ export default function DeleteOfficerButton({ id }: { id: string }) {
                 // Deleted your own account → log out
                 if (String(getSessionUser()?.id) === id) {
                     clearSession();
-                    window.location.href = "/login?role=zone_officer";
+                    router.replace("/login?role=zone_officer");
+                    router.refresh();
                     return;
                 }
                 router.push("/ZoneOfficer");

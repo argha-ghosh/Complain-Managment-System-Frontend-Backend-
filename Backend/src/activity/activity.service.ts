@@ -191,14 +191,14 @@ export class ActivityService {
       );
       const rows = [
         ...officers.map((o) => ({
-          recipientRole: 'zone_officer' as Role,
+          recipientRole: 'zone_officer' as const,
           recipientId: o.id,
           link: complaintId
             ? complaintLink.zone_officer(complaintId)
             : undefined,
         })),
         ...admins.map((a) => ({
-          recipientRole: 'admin' as Role,
+          recipientRole: 'admin' as const,
           recipientId: a.id,
           link: complaintId ? complaintLink.admin(complaintId) : undefined,
         })),

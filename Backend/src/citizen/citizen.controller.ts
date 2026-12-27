@@ -26,6 +26,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { diskStorage, MulterError } from 'multer';
 
 import { CitizenService } from './citizen.service';
+import { LocateService } from './locate.service';
 import { CitizenAuthGuard } from './citizen-auth.guard';
 import {
   RegisterCitizenDto,
@@ -66,6 +67,7 @@ export class CitizenController {
   constructor(
     private readonly citizenService: CitizenService,
     private readonly ai: AiService,
+    private readonly locator: LocateService,
   ) {}
 
   // ────────────────────────────────────────────────────────────────────────────
@@ -372,6 +374,24 @@ export class CitizenController {
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   async aiAssist(@Body() dto: AiAssistDto): Promise<object> {
     return await this.ai.assist(dto);
+  }
+
+  // GET /citizen/locate?lat=&lng= — public; which corporation, zone and ward a
+  // map point is in, so the report form can fill them in
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('locate')
+  async locate(
+    @Query('lat') lat?: string,
+    @Query('lng') lng?: string,
+  ): Promise<object> {
+    const point = validPoint(lat, lng);
+    if (!point) {
+      throw new HttpException(
+        'lat and lng must be a valid position',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return await this.locator.locate(point.lat, point.lng);
   }
 
   // GET /citizen/nearby?lat=&lng=&radius= — public; open reports close to a point

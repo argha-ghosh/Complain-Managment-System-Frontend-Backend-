@@ -67,7 +67,7 @@ export default function ReceiptPage() {
                         <dt className="text-slate-500">Problem</dt>
                         <dd className="font-semibold text-slate-800">{complaint.title}</dd>
                         <dt className="text-slate-500">Where</dt>
-                        <dd className="text-slate-800">{complaint.ward}, {complaint.zone}, {complaint.corporation}</dd>
+                        <dd className="text-slate-800">{complaint.area ? `${complaint.area}, ` : ""}{complaint.ward}, {complaint.zone}, {complaint.corporation}</dd>
                         <dt className="text-slate-500">Reported</dt>
                         <dd className="text-slate-800">{formatDate(complaint.createdAt)}</dd>
                         <dt className="text-slate-500">Status</dt>

@@ -85,7 +85,7 @@ export default function Navbar() {
                 <Logo compact={!!role} />
 
                 {/* Desktop */}
-                <div className="hidden lg:flex items-center">
+                <div className="hidden xl:flex items-center">
                     {links.map((l) => (
                         <Link key={l.href} href={l.href} className={linkClass(l)} aria-current={isActive(pathname, l) ? "page" : undefined}>
                             {t(l.label)}
@@ -93,7 +93,7 @@ export default function Navbar() {
                     ))}
                 </div>
 
-                <div className="hidden lg:flex items-center gap-2">
+                <div className="hidden xl:flex items-center gap-2">
                     <LanguageSwitch />
                     <ThemeToggle />
                     {role && user ? (
@@ -144,7 +144,7 @@ export default function Navbar() {
                 </div>
 
                 {/* Mobile toggle */}
-                <div className="lg:hidden flex items-center gap-1">
+                <div className="xl:hidden flex items-center gap-1">
                     {role && user && <NotificationBell />}
                 <button
                     className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
@@ -160,7 +160,7 @@ export default function Navbar() {
 
             {/* Mobile menu */}
             {menuOpen && (
-                <div id="mobile-menu" className="lg:hidden border-t border-slate-200 bg-surface">
+                <div id="mobile-menu" className="xl:hidden border-t border-slate-200 bg-surface">
                     <div className="px-4 py-4 space-y-1">
                         {role && user && (
                             <Link href={ROLE_PROFILE[role]} className="flex items-center gap-3 px-3 pb-3 mb-2 border-b border-slate-100">

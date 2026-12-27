@@ -23,10 +23,14 @@ export class CitizenComplaintEntity {
   corporation!: string; // e.g. "Dhaka North City Corporation"
 
   @Column({ nullable: false })
-  zone!: string; // e.g. "Zone-1"
+  zone!: string; // e.g. "Zone 3"
 
   @Column({ nullable: false })
-  ward!: string; // e.g. "Ward-10"
+  ward!: string; // e.g. "Ward 19"
+
+  // Neighbourhood or landmark inside the ward, e.g. "Banani"
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  area?: string | null;
 
   // ── Complaint Details
   @Column({ nullable: false })

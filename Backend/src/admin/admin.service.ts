@@ -101,7 +101,7 @@ export class AdminService {
     dto.password = await bcrypt.hash(dto.password, salt);
     const saved = await this.adminRepository.save(dto);
     // Never send the password hash back
-    return this.sanitizeAdmin(saved as AdminEntity);
+    return this.sanitizeAdmin(saved);
   }
 
   countAdmins() {

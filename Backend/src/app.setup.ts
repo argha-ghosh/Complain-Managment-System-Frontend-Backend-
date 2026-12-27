@@ -1,13 +1,16 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
-import session from 'express-session';
-import { requireEnvValue } from './common/jwt-secret';
+import type { NextFunction, Request, Response } from 'express';
 import { requestContext } from './common/request-context';
 import { corsOrigins } from './common/cors';
 
 /** Everything the HTTP app needs before it listens; shared by main.ts and the tests. */
 export function configureApp(app: NestExpressApplication) {
+  // Never advertise the framework, and send safe headers on every response
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
+
   // Remembers the caller's IP for sign-in checks and the audit log
   app.use(requestContext);
 
@@ -30,18 +33,41 @@ export function configureApp(app: NestExpressApplication) {
     credentials: true,
   });
 
-  // Static file serving for uploaded images (admin profile photos, NID images)
-  app.useStaticAssets(join(__dirname, '..', 'uploads'));
-
-  // Session (used by admin part)
-  app.use(
-    session({
-      secret: requireEnvValue('SESSION_SECRET'),
-      resave: false,
-      saveUninitialized: false,
-    }),
-  );
+  // Uploaded photos (complaints, repairs, profile pictures). ID scans live in
+  // ./private and are never served from here.
+  app.useStaticAssets(join(__dirname, '..', 'uploads'), {
+    index: false,
+    dotfiles: 'deny',
+    maxAge: '7d',
+  });
 
   // Behind a hosting proxy (Render, Railway, Nginx) so req.ip / secure cookies work
   app.set('trust proxy', 1);
+}
+
+/**
+ * The API only returns JSON and photos, so it can lock everything down: no
+ * framing, no scripts, no guessing of file types. Photos stay loadable by the
+ * website on its own address (Cross-Origin-Resource-Policy: cross-origin).
+ */
+function securityHeaders(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; img-src 'self'; frame-ancestors 'none'",
+  );
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains',
+    );
+  }
+  next();
 }
