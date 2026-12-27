@@ -9,6 +9,7 @@ import AuthShell from "@/components/AuthShell";
 import { Alert, Button } from "@/components/ui";
 import { AuthField, AuthInput, RolePicker } from "@/components/authKit";
 import GoogleButton from "@/components/GoogleButton";
+import SmsSignIn from "@/components/SmsSignIn";
 import { useT } from "@/components/i18n";
 
 type RoleConfig = {
@@ -174,6 +175,7 @@ export default function SignInForm({ initialRole }: { initialRole: Role }) {
             </form>
             <div className="mt-6">
                 <GoogleButton role={role} onError={showError} />
+                {role === "citizen" && <SmsSignIn />}
             </div>
         </AuthShell>
     );

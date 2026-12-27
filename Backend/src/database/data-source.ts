@@ -25,6 +25,10 @@ import { ComplaintMessageEntity } from '../activity/complaint-message.entity';
 import { AccountSettingsEntity } from '../account/account-settings.entity';
 import { AuthTokenEntity } from '../account/auth-token.entity';
 import { AuditLogEntity } from '../account/audit-log.entity';
+import {
+  WaterlogReportEntity,
+  WaterlogVoteEntity,
+} from '../waterlog/waterlog.entity';
 
 export const ENTITIES = [
   ZOfficerEntity,
@@ -47,11 +51,14 @@ export const ENTITIES = [
   AccountSettingsEntity,
   AuthTokenEntity,
   AuditLogEntity,
+  WaterlogReportEntity,
+  WaterlogVoteEntity,
 ];
 
 const isProduction = process.env.NODE_ENV === 'production';
 // .ts under ts-node (CLI), .js once compiled (never the .d.ts files next to them)
 const ext = __filename.endsWith('.ts') ? 'ts' : 'js';
+export const MIGRATIONS = path.join(__dirname, 'migrations', `*.${ext}`);
 
 export const dataSourceOptions: DataSourceOptions = {
   type: 'postgres',
@@ -66,7 +73,8 @@ export const dataSourceOptions: DataSourceOptions = {
         database: process.env.DB_NAME,
       }),
   entities: ENTITIES,
-  migrations: [path.join(__dirname, 'migrations', `*.${ext}`)],
+  // Automated tests apply migrations once in their own setup, not in every app
+  migrations: process.env.NODE_ENV === 'test' ? [] : [MIGRATIONS],
   // Development convenience: create/alter tables from the entities.
   // Never in production unless explicitly forced — use migrations there.
   synchronize:

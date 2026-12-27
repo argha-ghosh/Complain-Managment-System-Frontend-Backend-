@@ -122,7 +122,7 @@ export class SecurityService {
 
   async loginSucceeded(
     user: UserRecord,
-    method: 'password' | 'google' = 'password',
+    method: 'password' | 'google' | 'sms' = 'password',
   ) {
     const s = await this.settingsFor(user.role, user.id);
     await this.settings.update(
@@ -135,7 +135,11 @@ export class SecurityService {
       },
     );
     await this.audit.record(
-      method === 'google' ? 'login_google' : 'login',
+      method === 'google'
+        ? 'login_google'
+        : method === 'sms'
+          ? 'login_sms'
+          : 'login',
       { role: user.role, id: user.id, name: user.name },
       user.email,
       currentRequest().userAgent,
@@ -181,12 +185,40 @@ export class SecurityService {
     }
     if (
       entry.revokedAt &&
-      issuedAtSeconds < Math.floor(entry.revokedAt / 1000)
+      // Tokens carry whole seconds: one issued in the same second as the
+      // sign-out is treated as older, so nothing survives "sign out everywhere"
+      issuedAtSeconds <= Math.floor(entry.revokedAt / 1000)
     ) {
       throw new UnauthorizedException(
         'You were signed out. Please sign in again.',
       );
     }
+  }
+
+  /** Citizens among these people who want texts, keyed "citizen:id" → phone. */
+  async smsTargets(
+    people: { role: Role; id: number }[],
+  ): Promise<Map<string, string>> {
+    const ids = people.filter((p) => p.role === 'citizen').map((p) => p.id);
+    if (!ids.length) return new Map();
+    const rows = await this.settings
+      .createQueryBuilder('s')
+      .select(['s.userId', 's.phone'])
+      .where("s.role = 'citizen'")
+      .andWhere('s.userId IN (:...ids)', { ids })
+      .andWhere('s.smsNotifications = true')
+      .andWhere('s.phone IS NOT NULL')
+      .getMany();
+    return new Map(rows.map((r) => [`citizen:${r.userId}`, r.phone]));
+  }
+
+  /** The citizen whose confirmed number this is, if any. */
+  async citizenByPhone(phone: string): Promise<number | null> {
+    const row = await this.settings.findOne({
+      where: { role: 'citizen', phone },
+      select: { userId: true },
+    });
+    return row?.userId ?? null;
   }
 
   /** Users who switched off email notifications, keyed "role:id". */

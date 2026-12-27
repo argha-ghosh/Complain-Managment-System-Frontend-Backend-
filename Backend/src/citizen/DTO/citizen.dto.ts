@@ -14,6 +14,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { StrongPassword } from '../../common/password';
 import { Type } from 'class-transformer';
 
 export class RegisterCitizenDto {
@@ -29,7 +30,7 @@ export class RegisterCitizenDto {
   email!: string;
 
   @IsNotEmpty()
-  @IsString()
+  @StrongPassword()
   password!: string;
 
   @IsOptional()

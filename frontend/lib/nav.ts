@@ -2,7 +2,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
     BarChart3, ClipboardList, FileText, HardHat, LayoutDashboard, Mail, Map, MapPinned,
-    PlusCircle, Scale, ScrollText, Search, ShieldCheck, Users, Wrench,
+    PlusCircle, Scale, Waves, ScrollText, Search, ShieldCheck, Users, Wrench,
 } from "lucide-react";
 import type { Role } from "./roles";
 
@@ -11,6 +11,7 @@ export type NavLink = { href: string; label: string; icon: LucideIcon; exact?: b
 export type NavGroup = { title?: string; links: NavLink[] };
 
 const MAP: NavLink = { href: "/map", label: "Problem map", icon: Map };
+const FLOOD: NavLink = { href: "/flooding", label: "Waterlogging", icon: Waves };
 
 export const ROLE_NAV: Record<Role, NavGroup[]> = {
     citizen: [
@@ -20,7 +21,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
                 { href: "/citizen/complaints/new", label: "Report a problem", icon: PlusCircle },
             ],
         },
-        { title: "Explore", links: [MAP, { href: "/track", label: "Track a report", icon: Search }, { href: "/transparency", label: "Transparency", icon: Scale }] },
+        { title: "Explore", links: [MAP, FLOOD, { href: "/track", label: "Track a report", icon: Search }, { href: "/transparency", label: "Transparency", icon: Scale }] },
     ],
     zone_officer: [
         {
@@ -35,13 +36,13 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
             links: [
                 { href: "/ZoneOfficer/Complaint/EditComplain", label: "My reports", icon: FileText, also: /^\/ZoneOfficer\/Complaint\// },
                 { href: "/ZoneOfficer", label: "Officers", icon: Users, exact: true, also: /^\/ZoneOfficer\/(\d+|EditOfficer)/ },
-                MAP,
+                MAP, FLOOD,
             ],
         },
     ],
     field_engineer: [
         { links: [{ href: "/field-engineer/dashboard", label: "My jobs", icon: Wrench, also: /^\/field-engineer\/assignments\// }] },
-        { title: "Explore", links: [MAP] },
+        { title: "Explore", links: [MAP, FLOOD] },
     ],
     admin: [
         {
@@ -60,7 +61,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
                 { href: "/admin/admins", label: "Admins", icon: ShieldCheck, also: /^\/admin\/admins\// },
             ],
         },
-        { title: "Tools", links: [{ href: "/admin/mail", label: "Mail", icon: Mail }, { href: "/admin/audit", label: "Audit log", icon: ScrollText }, MAP] },
+        { title: "Tools", links: [{ href: "/admin/mail", label: "Mail", icon: Mail }, { href: "/admin/audit", label: "Audit log", icon: ScrollText }, MAP, FLOOD] },
     ],
 };
 

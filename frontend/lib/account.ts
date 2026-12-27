@@ -7,6 +7,7 @@ import api from "./api";
 export type PublicConfig = {
     googleClientId: string | null;
     emailEnabled: boolean;
+    smsEnabled?: boolean;
     emailVerificationRequired: boolean;
     aiEnabled: boolean;
 };
@@ -49,6 +50,11 @@ export type AccountInfo = {
     lastLoginAt: string | null;
     lastLoginIp: string | null;
     emailEnabled: boolean;
+    /** Citizens only: texts can be sent from this server */
+    smsEnabled: boolean;
+    /** Confirmed mobile, e.g. "01712-345678" */
+    phone: string | null;
+    smsNotifications: boolean;
 };
 
 /** Same rule as the backend: at least 8 characters with letters and numbers. */

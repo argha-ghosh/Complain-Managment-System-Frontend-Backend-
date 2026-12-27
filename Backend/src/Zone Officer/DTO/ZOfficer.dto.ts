@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
 } from 'class-validator';
+import { StrongPassword } from '../../common/password';
 import { Type } from 'class-transformer';
 
 // Zone Officer
@@ -25,7 +26,7 @@ export class CreateZoneOfficerDto {
   email?: string;
 
   @IsNotEmpty()
-  @IsString()
+  @StrongPassword()
   password?: string;
 
   @IsNotEmpty()
@@ -52,7 +53,7 @@ export class UpdateZoneOfficerDto {
   email?: string;
 
   @IsOptional()
-  @IsString()
+  @StrongPassword()
   password?: string;
 
   @IsOptional()

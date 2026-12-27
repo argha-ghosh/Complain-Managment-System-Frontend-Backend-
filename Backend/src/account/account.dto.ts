@@ -78,8 +78,34 @@ export class GoogleSignInDto {
 }
 
 export class PreferencesDto {
+  @IsOptional()
   @IsBoolean()
-  emailNotifications!: boolean;
+  emailNotifications?: boolean;
+
+  /** Citizens with a confirmed number only */
+  @IsOptional()
+  @IsBoolean()
+  smsNotifications?: boolean;
+}
+
+export class PhoneDto {
+  @IsString()
+  @MaxLength(20)
+  phone!: string;
+}
+
+export class PhoneCodeDto {
+  @IsString()
+  @Matches(/^\s*\d{6}\s*$/, {
+    message: 'Enter the 6-digit code from the text message.',
+  })
+  code!: string;
+}
+
+export class SmsLoginDto extends PhoneCodeDto {
+  @IsString()
+  @MaxLength(20)
+  phone!: string;
 }
 
 export class AuditQueryDto {

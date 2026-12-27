@@ -3,6 +3,7 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
 import { AdminEntity } from './Entity/admin.entity';
 import { SecurityService } from '../account/security.service';
+import { MailService } from '../account/mail.service';
 import { ProfileEntity } from './Entity/profile.entity';
 import { ZoneOfficerEntity } from './Entity/zoneOfficer.entity';
 import { FieldEngineerEntity } from '../field-engineer/Entity/field-engineer.entity';
@@ -41,6 +43,7 @@ export class AdminService {
     private mailService: MailerService,
     private jwtService: JwtService,
     private readonly security: SecurityService,
+    private readonly mail: MailService,
   ) {}
 
   private sanitizeAdmin(
@@ -251,6 +254,10 @@ export class AdminService {
   }
 
   async sendmail(data: SendMailDTO) {
+    if (!this.mail.enabled)
+      throw new ServiceUnavailableException(
+        "Email isn't set up on this server, so nothing was sent.",
+      );
     await this.mailService.sendMail({
       to: data.email,
       subject: data.subject,

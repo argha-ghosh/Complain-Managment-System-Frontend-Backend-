@@ -6,6 +6,7 @@ import api, { apiErrorMessage, clearSession, getSessionRole, ROLE_LOGIN } from "
 import { passwordProblem, type AccountInfo } from "@/lib/account";
 import { Alert, Badge, Button, Card, CardTitle, Field, Input, Skeleton, formatDate } from "@/components/ui";
 import { confirmDialog, toast } from "@/components/feedback";
+import PhoneSmsCard from "@/components/PhoneSmsCard";
 
 function GoogleMark() {
     return (
@@ -169,6 +170,8 @@ export default function AccountPanel() {
                         />
                         <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
                     </label>
+
+                    {info.role === "citizen" && <PhoneSmsCard info={info} onChange={load} />}
 
                     {info.lastLoginAt && (
                         <p className="flex items-center gap-2 text-sm text-slate-500">

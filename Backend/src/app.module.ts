@@ -24,6 +24,7 @@ import { HttpThrottlerGuard } from './common/http-throttler.guard';
 import { RealtimeModule } from './realtime/realtime.module';
 import { AutomationModule } from './automation/automation.module';
 import { AiModule } from './ai/ai.module';
+import { WaterlogModule } from './waterlog/waterlog.module';
 
 @Module({
   imports: [
@@ -61,6 +62,9 @@ import { AiModule } from './ai/ai.module';
 
     // Claude-powered report helper (global)
     AiModule,
+
+    // Live waterlogging map
+    WaterlogModule,
 
     // 300 requests a minute per IP; sign-in routes are stricter (see common/throttle.ts)
     ThrottlerModule.forRoot({

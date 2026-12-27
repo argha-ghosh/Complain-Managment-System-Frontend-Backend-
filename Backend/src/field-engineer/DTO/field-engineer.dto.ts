@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
+import { StrongPassword } from '../../common/password';
 
 export class RegisterEngineerDto {
   @IsNotEmpty()
@@ -17,7 +18,7 @@ export class RegisterEngineerDto {
   email!: string;
 
   @IsNotEmpty()
-  @IsString()
+  @StrongPassword()
   password!: string;
 
   @IsOptional()

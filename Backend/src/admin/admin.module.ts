@@ -27,17 +27,22 @@ import { requireConfigValue } from '../common/jwt-secret';
     }),
     MailerModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: (config: ConfigService) => ({
-        transport: {
-          host: config.get<string>('MAIL_HOST', 'smtp.gmail.com'),
-          port: Number(config.get<string>('MAIL_PORT', '587')),
-          secure: config.get<string>('MAIL_SECURE') === 'true',
-          auth: {
-            user: requireConfigValue(config, 'GMAIL_USER'),
-            pass: requireConfigValue(config, 'GMAIL_PASSWORD'),
+      useFactory: (config: ConfigService) => {
+        const user = config.get<string>('GMAIL_USER')?.trim();
+        const pass = config.get<string>('GMAIL_PASSWORD')?.trim();
+        // Email is optional: without a login (or with MAIL_DISABLED) nothing is sent,
+        // and AdminService.sendmail says so instead of pretending
+        if (!user || !pass || config.get<string>('MAIL_DISABLED') === 'true')
+          return { transport: { jsonTransport: true } };
+        return {
+          transport: {
+            host: config.get<string>('MAIL_HOST', 'smtp.gmail.com'),
+            port: Number(config.get<string>('MAIL_PORT', '587')),
+            secure: config.get<string>('MAIL_SECURE') === 'true',
+            auth: { user, pass },
           },
-        },
-      }),
+        };
+      },
       inject: [ConfigService],
     }),
     TypeOrmModule.forFeature([

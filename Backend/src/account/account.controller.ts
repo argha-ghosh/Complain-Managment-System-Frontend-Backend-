@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { AccountService } from './account.service';
+import { PhoneService } from './phone.service';
 import { AuditService } from './audit.service';
 import { AnyUserGuard, type ActorRequest } from '../activity/any-user.guard';
 import { AuthThrottle, MailThrottle } from '../common/throttle';
@@ -20,7 +21,10 @@ import {
   ChangePasswordDto,
   ForgotPasswordDto,
   GoogleSignInDto,
+  PhoneCodeDto,
+  PhoneDto,
   PreferencesDto,
+  SmsLoginDto,
   ResetPasswordDto,
   VerifyEmailDto,
 } from './account.dto';
@@ -30,6 +34,7 @@ export class AccountController {
   constructor(
     private readonly account: AccountService,
     private readonly audit: AuditService,
+    private readonly phone: PhoneService,
   ) {}
 
   // What the sign-in pages may offer (Google button, email features, AI helper)
@@ -84,8 +89,58 @@ export class AccountController {
 
   @UseGuards(AnyUserGuard)
   @Patch('account/preferences')
-  preferences(@Req() req: ActorRequest, @Body() dto: PreferencesDto) {
-    return this.account.setPreferences(req.actor, dto.emailNotifications);
+  async preferences(@Req() req: ActorRequest, @Body() dto: PreferencesDto) {
+    const result: Record<string, boolean> = {};
+    if (dto.emailNotifications !== undefined)
+      Object.assign(
+        result,
+        await this.account.setPreferences(req.actor, dto.emailNotifications),
+      );
+    if (dto.smsNotifications !== undefined)
+      Object.assign(
+        result,
+        await this.phone.setSmsNotifications(req.actor, dto.smsNotifications),
+      );
+    return result;
+  }
+
+  // ── Mobile number and text messages (citizens) ─────────────────────────
+
+  @UseGuards(AnyUserGuard)
+  @Post('account/phone/send-code')
+  @HttpCode(200)
+  @MailThrottle()
+  sendPhoneCode(@Req() req: ActorRequest, @Body() dto: PhoneDto) {
+    return this.phone.sendVerifyCode(req.actor, dto.phone);
+  }
+
+  @UseGuards(AnyUserGuard)
+  @Post('account/phone/confirm')
+  @HttpCode(200)
+  @AuthThrottle()
+  confirmPhone(@Req() req: ActorRequest, @Body() dto: PhoneCodeDto) {
+    return this.phone.confirmPhone(req.actor, dto.code);
+  }
+
+  @UseGuards(AnyUserGuard)
+  @Delete('account/phone')
+  removePhone(@Req() req: ActorRequest) {
+    return this.phone.removePhone(req.actor);
+  }
+
+  // Sign in with a code sent to a confirmed number
+  @Post('account/sms-login/send-code')
+  @HttpCode(200)
+  @MailThrottle()
+  sendLoginCode(@Body() dto: PhoneDto) {
+    return this.phone.sendLoginCode(dto.phone);
+  }
+
+  @Post('account/sms-login')
+  @HttpCode(200)
+  @AuthThrottle()
+  smsLogin(@Body() dto: SmsLoginDto) {
+    return this.phone.loginWithCode(dto.phone, dto.code);
   }
 
   @UseGuards(AnyUserGuard)

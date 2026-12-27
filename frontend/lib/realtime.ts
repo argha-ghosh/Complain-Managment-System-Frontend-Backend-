@@ -9,6 +9,7 @@ type Events = {
     notification: { title: string; message: string; link?: string };
     "complaint:updated": { complaintId: number; type: string };
     "chat:message": { complaintId: number; message: ChatMessage };
+    "waterlog:changed": { id: number };
 };
 export type RealtimeEvent = keyof Events;
 

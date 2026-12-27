@@ -9,6 +9,8 @@ import { AuditService } from './audit.service';
 import { SecurityService } from './security.service';
 import { AccountService } from './account.service';
 import { AccountController } from './account.controller';
+import { SmsService } from './sms.service';
+import { PhoneService } from './phone.service';
 
 // Global: every role's login, guard and service uses these
 @Global()
@@ -23,6 +25,8 @@ import { AccountController } from './account.controller';
   controllers: [AccountController],
   providers: [
     MailService,
+    SmsService,
+    PhoneService,
     UsersService,
     AuditService,
     SecurityService,
@@ -30,6 +34,7 @@ import { AccountController } from './account.controller';
   ],
   exports: [
     MailService,
+    SmsService,
     UsersService,
     AuditService,
     SecurityService,

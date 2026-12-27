@@ -18,6 +18,7 @@ import { SecurityService } from './security.service';
 import { AuditService } from './audit.service';
 import { ROLE_LABEL, UsersService, type UserRecord } from './users.service';
 import { issueSessionToken } from './session-tokens';
+import { SmsService, formatPhone } from './sms.service';
 import type { Role } from '../activity/notification.entity';
 import type { Actor } from '../activity/any-user.guard';
 
@@ -39,6 +40,7 @@ export class AccountService {
     private readonly mail: MailService,
     private readonly security: SecurityService,
     private readonly audit: AuditService,
+    private readonly sms: SmsService,
   ) {
     const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
     this.google = clientId ? new OAuth2Client(clientId) : null;
@@ -49,6 +51,7 @@ export class AccountService {
     return {
       googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
       emailEnabled: this.mail.enabled,
+      smsEnabled: this.sms.enabled,
       emailVerificationRequired: this.verificationRequired(),
       aiEnabled:
         !!process.env.ANTHROPIC_API_KEY?.trim() &&
@@ -353,6 +356,9 @@ export class AccountService {
       lastLoginAt: s.lastLoginAt,
       lastLoginIp: s.lastLoginIp,
       emailEnabled: this.mail.enabled,
+      smsEnabled: this.sms.enabled && actor.role === 'citizen',
+      phone: s.phone ? formatPhone(s.phone) : null,
+      smsNotifications: !!s.phone && s.smsNotifications,
     };
   }
 

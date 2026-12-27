@@ -5,7 +5,8 @@ import type { Role } from '../activity/notification.entity';
 export type RealtimeEvent =
   | 'notification'
   | 'complaint:updated'
-  | 'chat:message';
+  | 'chat:message'
+  | 'waterlog:changed';
 
 export const userRoom = (role: Role, id: number) => `u:${role}:${id}`;
 export const STAFF_ROOM = 'staff';
@@ -34,6 +35,11 @@ export class RealtimeService {
   toMany(rooms: string[], event: RealtimeEvent, data: unknown) {
     if (!rooms.length || !this.server) return;
     this.server.to(rooms).emit(event, data);
+  }
+
+  /** Everyone connected (public information only) */
+  toAll(event: RealtimeEvent, data: unknown) {
+    this.server?.emit(event, data);
   }
 
   connectedCount(): number {

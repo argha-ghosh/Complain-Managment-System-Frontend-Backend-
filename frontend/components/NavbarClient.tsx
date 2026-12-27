@@ -29,6 +29,7 @@ type NavLink = { href: string; label: string; exact?: boolean };
 const PUBLIC_LINKS: NavLink[] = [
     { href: "/", label: "Home", exact: true },
     { href: "/map", label: "Problem Map" },
+    { href: "/flooding", label: "Waterlogging" },
     { href: "/track", label: "Track a Complaint" },
     { href: "/transparency", label: "Transparency" },
     { href: "/About", label: "About" },

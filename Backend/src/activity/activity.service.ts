@@ -13,6 +13,7 @@ import { ComplaintMessageEntity } from './complaint-message.entity';
 import { MailService, appUrl } from '../account/mail.service';
 import { UsersService } from '../account/users.service';
 import { SecurityService } from '../account/security.service';
+import { SmsService } from '../account/sms.service';
 import {
   RealtimeService,
   STAFF_ROOM,
@@ -51,6 +52,7 @@ export class ActivityService {
     private readonly users: UsersService,
     private readonly security: SecurityService,
     private readonly realtime: RealtimeService,
+    private readonly sms: SmsService,
   ) {}
 
   /** Live push + email for notifications that were just saved. */
@@ -68,6 +70,35 @@ export class ActivityService {
       });
     }
     void this.email(recipients, title, message, link);
+    void this.text(recipients, title, message, link);
+  }
+
+  /** Short text message to citizens who confirmed a number and kept SMS on. */
+  private async text(
+    recipients: Recipient[],
+    title: string,
+    message: string,
+    link?: (r: Recipient) => string | undefined,
+  ) {
+    if (!this.sms.enabled) return;
+    try {
+      const phones = await this.security.smsTargets(recipients);
+      for (const r of recipients) {
+        const phone = phones.get(`${r.role}:${r.id}`);
+        if (!phone) continue;
+        const path = link?.(r);
+        const body = `${title}: ${message}`.replace(/\s+/g, ' ').trim();
+        const url = path ? ` ${appUrl()}${path}` : '';
+        // Keep it near one or two SMS parts
+        const room = 300 - url.length;
+        await this.sms.send(
+          phone,
+          (body.length > room ? `${body.slice(0, room - 3)}...` : body) + url,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Could not text notification: ${String(err)}`);
+    }
   }
 
   private async email(

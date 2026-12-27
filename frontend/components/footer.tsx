@@ -14,6 +14,7 @@ const COLUMNS = [
         title: "Explore",
         links: [
             { href: "/track", label: "Track a complaint" },
+            { href: "/flooding", label: "Waterlogging map" },
             { href: "/transparency", label: "Transparency numbers" },
             { href: "/About", label: "About the project" },
         ],

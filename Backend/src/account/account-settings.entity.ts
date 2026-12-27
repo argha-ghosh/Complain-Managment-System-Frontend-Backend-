@@ -29,6 +29,18 @@ export class AccountSettingsEntity {
   @Column({ default: true })
   emailNotifications!: boolean;
 
+  /** Confirmed mobile number, as 8801XXXXXXXXX (citizens only) */
+  @Index()
+  @Column({ type: 'varchar', length: 13, nullable: true })
+  phone?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  phoneVerifiedAt?: Date | null;
+
+  /** Status updates by text message (needs a confirmed phone) */
+  @Column({ default: false })
+  smsNotifications!: boolean;
+
   /** Tokens issued before this moment are rejected ("sign out everywhere") */
   @Column({ type: 'timestamptz', nullable: true })
   sessionsRevokedAt?: Date | null;
