@@ -6,11 +6,13 @@ import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import type { CitizenComplaint } from "@/lib/types";
 import ComplaintDetails from "@/components/ComplaintDetails";
-import { ArrowLeft, History, Send, Star, Undo2 } from "lucide-react";
+import { ArrowLeft, History, QrCode, Send, Star, Undo2 } from "lucide-react";
 import Timeline from "@/components/Timeline";
 import { toast } from "@/components/feedback";
 import { Alert, Button, Card, CardTitle, EmptyState, Field, PageShell, TextArea } from "@/components/ui";
 import { confirmDialog } from "@/components/feedback";
+import ComplaintChat from "@/components/ComplaintChat";
+import { useComplaintUpdates } from "@/lib/realtime";
 
 const RATING_WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
 
@@ -33,6 +35,11 @@ export default function CitizenComplaintPage() {
     }, [id]);
 
     useEffect(load, [load]);
+    // Status, assignment and priority changes show up without a refresh
+    useComplaintUpdates(Number(id), () => {
+        load();
+        setHistoryKey((k) => k + 1);
+    });
 
     function submitFeedback(e: SyntheticEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -68,9 +75,14 @@ export default function CitizenComplaintPage() {
 
     return (
         <PageShell width="max-w-3xl">
-            <Link href="/citizen/dashboard" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
-                <ArrowLeft className="w-4 h-4" /> My complaints
-            </Link>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link href="/citizen/dashboard" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
+                    <ArrowLeft className="w-4 h-4" /> My complaints
+                </Link>
+                <Link href={`/citizen/complaints/${id}/receipt`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
+                    <QrCode className="w-4 h-4" /> Receipt &amp; QR code
+                </Link>
+            </div>
             <div className="mt-5 space-y-6">
                 <Alert kind="error">{error}</Alert>
                 {!complaint && !error && <Card><EmptyState loading>Loading complaint…</EmptyState></Card>}
@@ -90,7 +102,7 @@ export default function CitizenComplaintPage() {
                         </Card>
 
                         {complaint.status === "Resolved" && !complaint.feedback && (
-                            <Card className="sm:!p-8 ring-amber-200 bg-gradient-to-br from-surface to-amber-50/60">
+                            <Card className="sm:!p-8 !border-amber-300 !bg-amber-50/50">
                                 <CardTitle icon={<Star />}>How was the repair?</CardTitle>
                                 <form onSubmit={submitFeedback} className="space-y-5">
                                     <div className="flex flex-wrap items-center gap-4">
@@ -122,6 +134,8 @@ export default function CitizenComplaintPage() {
                                 </form>
                             </Card>
                         )}
+
+                        <ComplaintChat complaintId={complaint.complaintId} closed={complaint.status === "Rejected"} />
 
                         <Card className="sm:!p-8">
                             <CardTitle icon={<History />}>History</CardTitle>

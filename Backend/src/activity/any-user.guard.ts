@@ -8,9 +8,55 @@ import type { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
 import { requireEnvValue } from '../common/jwt-secret';
 import type { Role } from './notification.entity';
+import { SecurityService } from '../account/security.service';
 
 export type Actor = { role: Role; id: number; email?: string };
 export type ActorRequest = Request & { actor: Actor };
+
+/** Reads a token of any role. Returns null when it is invalid or expired (not checked for sign-out). */
+export function actorFromToken(
+  token: string,
+): (Actor & { iat?: number }) | null {
+  try {
+    const p = jwt.verify(
+      token,
+      requireEnvValue('JWT_SECRET'),
+    ) as jwt.JwtPayload;
+    if (p.role === 'citizen' || p.role === 'field_engineer') {
+      return {
+        role: p.role as Role,
+        id: Number(p.id ?? p.sub),
+        email: p.email as string,
+        iat: p.iat,
+      };
+    }
+    if (!p.role || p.role === 'zone_officer') {
+      return {
+        role: 'zone_officer',
+        id: Number(p.sub),
+        email: p.email as string,
+        iat: p.iat,
+      };
+    }
+    return null;
+  } catch {
+    /* not a user token: try the admin secret */
+  }
+  try {
+    const p = jwt.verify(
+      token,
+      requireEnvValue('ADMIN_JWT_SECRET'),
+    ) as jwt.JwtPayload;
+    return {
+      role: 'admin',
+      id: Number(p.sub ?? p.id),
+      email: p.email as string,
+      iat: p.iat,
+    };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Accepts a token from any role:
@@ -19,58 +65,19 @@ export type ActorRequest = Request & { actor: Actor };
  */
 @Injectable()
 export class AnyUserGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  constructor(private readonly security: SecurityService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<ActorRequest>();
     const header = request.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     if (!token) throw new UnauthorizedException('Bearer token is required');
 
-    const actor = this.fromUserToken(token) ?? this.fromAdminToken(token);
-    if (!actor) throw new UnauthorizedException('Invalid or expired token');
-    request.actor = actor;
+    const found = actorFromToken(token);
+    if (!found) throw new UnauthorizedException('Invalid or expired token');
+    await this.security.assertSessionValid(found.role, found.id, found.iat);
+    request.actor = { role: found.role, id: found.id, email: found.email };
     return true;
-  }
-
-  private fromUserToken(token: string): Actor | null {
-    try {
-      const p = jwt.verify(
-        token,
-        requireEnvValue('JWT_SECRET'),
-      ) as jwt.JwtPayload;
-      if (p.role === 'citizen' || p.role === 'field_engineer') {
-        return {
-          role: p.role as Role,
-          id: Number(p.id ?? p.sub),
-          email: p.email as string,
-        };
-      }
-      if (!p.role || p.role === 'zone_officer') {
-        return {
-          role: 'zone_officer',
-          id: Number(p.sub),
-          email: p.email as string,
-        };
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
-  private fromAdminToken(token: string): Actor | null {
-    try {
-      const p = jwt.verify(
-        token,
-        requireEnvValue('ADMIN_JWT_SECRET'),
-      ) as jwt.JwtPayload;
-      return {
-        role: 'admin',
-        id: Number(p.sub ?? p.id),
-        email: p.email as string,
-      };
-    } catch {
-      return null;
-    }
   }
 }
 

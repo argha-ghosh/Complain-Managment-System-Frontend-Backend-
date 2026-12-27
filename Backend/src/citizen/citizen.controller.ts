@@ -16,7 +16,10 @@ import {
   ParseIntPipe,
   Req,
   Query,
+  HttpCode,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { AiService } from '../ai/ai.service';
 import { Request } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
@@ -31,8 +34,12 @@ import {
   UpdateComplaintStatusDto,
   CreateFeedbackDto,
   UpdatePriorityDto,
+  AiAssistDto,
 } from './DTO/citizen.dto';
 import { actorFromPassport } from '../activity/any-user.guard';
+import { Audited, bodyField, param } from '../account/audited';
+import { AuthThrottle } from '../common/throttle';
+import { cleanUploadedImage } from '../common/image';
 
 type StaffRequest = Request & {
   user?: { userId?: number; id?: number; email?: string };
@@ -52,7 +59,10 @@ function assertSelf(req: CitizenRequest, id: number) {
 
 @Controller('citizen')
 export class CitizenController {
-  constructor(private readonly citizenService: CitizenService) {}
+  constructor(
+    private readonly citizenService: CitizenService,
+    private readonly ai: AiService,
+  ) {}
 
   // ────────────────────────────────────────────────────────────────────────────
   // STEP 1 & 2 — Auth
@@ -60,6 +70,7 @@ export class CitizenController {
 
   // POST /citizen/register
   @Post('register')
+  @AuthThrottle()
   @UsePipes(new ValidationPipe())
   async register(@Body() dto: RegisterCitizenDto): Promise<object> {
     return await this.citizenService.register(dto);
@@ -67,6 +78,7 @@ export class CitizenController {
 
   // POST /citizen/login
   @Post('login')
+  @AuthThrottle()
   @UsePipes(new ValidationPipe())
   async login(@Body() dto: LoginCitizenDto): Promise<object> {
     return await this.citizenService.login(dto);
@@ -95,6 +107,7 @@ export class CitizenController {
   // Form-data fields: corporation, zone, ward, title, description, citizenId (optional), image (optional file)
   @UseGuards(CitizenAuthGuard)
   @Post('complaint/submit')
+  @Audited('complaint_created', bodyField('title'))
   @UseInterceptors(
     FileInterceptor('image', {
       fileFilter: (req, file, cb) => {
@@ -122,6 +135,7 @@ export class CitizenController {
     // The complaint always belongs to the logged-in citizen
     dto.citizenId = Number(req.user.id);
 
+    await cleanUploadedImage(file);
     const imageUrl = file ? `uploads/complaints/${file.filename}` : undefined;
     return await this.citizenService.createComplaint(dto, imageUrl);
   }
@@ -165,6 +179,7 @@ export class CitizenController {
   // PATCH /citizen/complaint/status/:id
   @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
   @Patch('complaint/status/:id')
+  @Audited('complaint_status_changed', param('complaint'), bodyField('status'))
   @UsePipes(new ValidationPipe())
   async updateStatus(
     @Param('id', ParseIntPipe) id: number,
@@ -181,6 +196,11 @@ export class CitizenController {
   // PATCH /citizen/complaint/:id/priority  { priority, dueDate? }
   @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
   @Patch('complaint/:id/priority')
+  @Audited(
+    'complaint_priority_changed',
+    param('complaint'),
+    bodyField('priority'),
+  )
   async updatePriority(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdatePriorityDto,
@@ -210,6 +230,7 @@ export class CitizenController {
   // DELETE /citizen/complaint/:id
   @UseGuards(CitizenAuthGuard)
   @Delete('complaint/:id')
+  @Audited('complaint_withdrawn', param('complaint'))
   async deleteComplaint(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: CitizenRequest,
@@ -281,6 +302,21 @@ export class CitizenController {
   @Get('my-upvotes')
   async myUpvotes(@Req() req: CitizenRequest): Promise<number[]> {
     return await this.citizenService.myUpvotes(Number(req.user.id));
+  }
+
+  // GET /citizen/transparency — public numbers per zone, no personal data
+  @Get('transparency')
+  async transparency(): Promise<object> {
+    return await this.citizenService.transparency();
+  }
+
+  // POST /citizen/ai/assist — tidy a draft report and find likely duplicates (Claude)
+  @UseGuards(CitizenAuthGuard)
+  @Post('ai/assist')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async aiAssist(@Body() dto: AiAssistDto): Promise<object> {
+    return await this.ai.assist(dto);
   }
 
   // GET /citizen/map — public; pinned complaints, or every complaint in an area

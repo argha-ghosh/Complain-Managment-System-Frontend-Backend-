@@ -27,6 +27,13 @@ export type CitizenComplaint = {
     resolvedAt?: string | null;
     /** How many other citizens said "me too" */
     upvoteCount?: number;
+    /** Sorted by the AI helper (or "Other") */
+    category?: string | null;
+    /** What the AI suggested; staff decide the real priority */
+    aiPriority?: Priority | null;
+    aiSummary?: string | null;
+    /** Last time the overdue check raised its priority */
+    escalatedAt?: string | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -43,7 +50,7 @@ export function isOverdue(c: Pick<CitizenComplaint, "dueDate" | "status">): bool
 export type TimelineEvent = {
     id: number;
     complaintId: number;
-    type: "created" | "status" | "assigned" | "priority" | "note" | "photo" | "feedback";
+    type: "created" | "status" | "assigned" | "priority" | "note" | "photo" | "feedback" | "escalated" | "ai";
     message: string;
     actorRole?: "citizen" | "zone_officer" | "field_engineer" | "admin" | null;
     actorName?: string | null;
@@ -60,6 +67,42 @@ export type Analytics = {
     overdue: number;
     engineers: { id: number; name: string; assigned: number; resolved: number; rating: number | null }[];
     topUpvoted: { complaintId: number; title: string; zone: string; ward: string; status: string; upvotes: number }[];
+    /** Pinned complaints for the heatmap */
+    points: { lat: number; lng: number; open: boolean; priority: string }[];
+    byCategory: { category: string; count: number }[];
+    escalation: { enabled: boolean };
+    aiEnabled: boolean;
+};
+
+export type Transparency = {
+    total: number;
+    resolved: number;
+    open: number;
+    rejected: number;
+    overdue: number;
+    resolutionRate: number | null;
+    averageFixHours: number | null;
+    medianFixHours: number | null;
+    onTimeRate: number | null;
+    meToo: number;
+    averageRating: number | null;
+    ratings: number;
+    byMonth: { month: string; created: number; resolved: number }[];
+    byZone: { corporation: string; zone: string; total: number; resolved: number; open: number; overdue: number; resolutionRate: number | null; averageFixHours: number | null }[];
+    byCategory: { category: string; count: number }[];
+    updatedAt: string;
+};
+
+export type AuditEntry = {
+    id: number;
+    action: string;
+    actorRole: string | null;
+    actorId: number | null;
+    actorName: string | null;
+    target: string | null;
+    details: string | null;
+    ip: string | null;
+    createdAt: string;
 };
 
 export type Citizen = {

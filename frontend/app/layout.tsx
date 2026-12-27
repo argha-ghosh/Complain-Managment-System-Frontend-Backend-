@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Noto_Sans_Bengali, Public_Sans, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/NavbarClient";
 import Footer from "@/components/footer";
@@ -7,10 +7,29 @@ import PusherNotification from "@/components/PusherNotification";
 import AppShell from "@/components/AppShell";
 import { FeedbackHost } from "@/components/feedback";
 import { THEME_SCRIPT } from "@/lib/themeScript";
+import InstallApp from "@/components/InstallApp";
+import { LangProvider } from "@/components/i18n";
+import { getLang } from "@/lib/i18n.server";
 
-const jakarta = Plus_Jakarta_Sans({
+// Public Sans: a plain, very legible typeface made for public-service websites
+const publicSans = Public_Sans({
     subsets: ["latin"],
-    variable: "--font-jakarta",
+    variable: "--font-public",
+    display: "swap",
+});
+
+// Serif for large headings only
+const serif = Source_Serif_4({
+    subsets: ["latin"],
+    variable: "--font-serif",
+    weight: ["600", "700"],
+    display: "swap",
+});
+
+// Bangla letters (the Latin fonts above have none)
+const bengali = Noto_Sans_Bengali({
+    subsets: ["bengali"],
+    variable: "--font-bengali",
     display: "swap",
 });
 
@@ -21,18 +40,22 @@ export const metadata: Metadata = {
     },
     description:
         "Report road damage and drainage problems in Dhaka, follow the repair, and rate the fix — connecting citizens, zone officers and field engineers.",
+    applicationName: "Dhaka Roads",
+    appleWebApp: { capable: true, title: "Dhaka Roads", statusBarStyle: "default" },
+    icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
     themeColor: [
         { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-        { media: "(prefers-color-scheme: dark)", color: "#0b1120" },
+        { media: "(prefers-color-scheme: dark)", color: "#141312" },
     ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+    const lang = await getLang();
     return (
-        <html lang="en" className={`${jakarta.variable} h-full`} suppressHydrationWarning>
+        <html lang={lang} className={`${publicSans.variable} ${serif.variable} ${bengali.variable} h-full`} suppressHydrationWarning>
             <head>
                 {/* Sets the theme and sidebar state before the first paint */}
                 <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
@@ -44,11 +67,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 >
                     Skip to content
                 </a>
+                <LangProvider lang={lang}>
                 <PusherNotification />
                 <AppShell navbar={<Navbar />} footer={<Footer />}>
                     {children}
                 </AppShell>
                 <FeedbackHost />
+                <InstallApp />
+                </LangProvider>
             </body>
         </html>
     );

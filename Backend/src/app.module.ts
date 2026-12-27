@@ -15,6 +15,15 @@ import { CitizenModule } from './citizen/citizen.module';
 import { FieldEngineerModule } from './field-engineer/field-engineer.module';
 
 import { ActivityModule } from './activity/activity.module';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
+import { AccountModule } from './account/account.module';
+import { AuditInterceptor } from './account/audited';
+import { HttpThrottlerGuard } from './common/http-throttler.guard';
+import { RealtimeModule } from './realtime/realtime.module';
+import { AutomationModule } from './automation/automation.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -39,8 +48,30 @@ import { ActivityModule } from './activity/activity.module';
 
     // Notifications + complaint timeline (global)
     ActivityModule,
+
+    // Accounts: email, password reset, Google sign-in, lockout, audit log (global)
+    AccountModule,
+
+    // Live updates over WebSockets (global)
+    RealtimeModule,
+
+    // Background jobs: deadlines and escalation
+    ScheduleModule.forRoot(),
+    AutomationModule,
+
+    // Claude-powered report helper (global)
+    AiModule,
+
+    // 300 requests a minute per IP; sign-in routes are stricter (see common/throttle.ts)
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
+    }),
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    { provide: APP_GUARD, useClass: HttpThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+  ],
 })
 export class AppModule {}

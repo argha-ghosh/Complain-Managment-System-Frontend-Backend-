@@ -1,7 +1,7 @@
 "use client";
 
 import z from "zod";
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import type { CitizenComplaint, LocationTree } from "@/lib/types";
 import Link from "next/link";
@@ -17,6 +17,11 @@ const LocationPicker = dynamic(() => import("@/components/maps").then((m) => m.L
     loading: () => <div className="h-72 rounded-xl skeleton" />,
 });
 import PhotoPicker from "@/components/PhotoPicker";
+import AiHelper from "@/components/AiHelper";
+import VerifyBanner from "@/components/VerifyBanner";
+import { useT } from "@/components/i18n";
+import { usePublicConfig } from "@/lib/account";
+import { QrCode } from "lucide-react";
 import { Alert, Button, ButtonLink, Card, CardTitle, Field, Input, PageHeader, PageShell, Select, StatusBadge, TextArea, formatDay } from "@/components/ui";
 
 const ComplaintSchema = z.object({
@@ -43,6 +48,10 @@ export default function NewCitizenComplaint() {
     const [nearby, setNearby] = useState<CitizenComplaint[]>([]);
     const [myUpvotes, setMyUpvotes] = useState<number[]>([]);
     const me = useSessionUser();
+    const config = usePublicConfig();
+    const t = useT();
+    const [blocked, setBlocked] = useState(false);
+    const onVerifyStatus = useCallback((b: boolean) => setBlocked(b), []);
 
     // Open reports in the chosen ward, so people can say "me too" instead of filing a duplicate
     useEffect(() => {
@@ -115,12 +124,13 @@ export default function NewCitizenComplaint() {
                     <div className="mx-auto w-16 h-16 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center">
                         <Send className="w-8 h-8" />
                     </div>
-                    <h1 className="mt-6 text-2xl font-extrabold">Thanks — we&apos;ve got it</h1>
+                    <h1 className="mt-6 font-display text-3xl font-bold">Thanks, we&apos;ve got it</h1>
                     <p className="mt-2 text-slate-600">Your complaint number is</p>
-                    <p className="mt-2 text-5xl font-extrabold text-gradient tabular-nums">#{createdId}</p>
+                    <p className="mt-2 font-display text-5xl font-bold text-brand-700 tabular-nums">#{createdId}</p>
                     <p className="mt-4 text-sm text-slate-500">A zone officer will review it soon. You can follow every step on its page.</p>
                     <div className="mt-8 flex flex-wrap justify-center gap-3">
                         <ButtonLink href={`/citizen/complaints/${createdId}`}>Follow this complaint</ButtonLink>
+                        <ButtonLink href={`/citizen/complaints/${createdId}/receipt`} variant="secondary"><QrCode /> Receipt with QR code</ButtonLink>
                         <Button variant="secondary" onClick={() => setCreatedId(null)}>Report another</Button>
                     </div>
                 </Card>
@@ -131,30 +141,31 @@ export default function NewCitizenComplaint() {
     return (
         <PageShell width="max-w-3xl">
             <PageHeader
-                eyebrow="Citizen"
+                eyebrow={t("Citizen")}
                 icon={<Megaphone />}
-                title="Report a problem"
-                subtitle="Road damage, a blocked drain or waterlogging — tell us where and what."
+                title={t("Report a problem")}
+                subtitle={t("Road damage, a blocked drain or waterlogging — tell us where and what.")}
             />
+            <VerifyBanner onStatus={onVerifyStatus} />
             <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                 <Card>
-                    <CardTitle icon={<MapPin />}>Where is it?</CardTitle>
+                    <CardTitle icon={<MapPin />}>{t("Where is it?")}</CardTitle>
                     <div className="grid sm:grid-cols-3 gap-4">
-                        <Field label="City corporation">
+                        <Field label={t("City corporation")}>
                             <Select value={corporation} onChange={(e) => { setCorporation(e.target.value); setZone(""); setWard(""); }}>
-                                <option value="">Select…</option>
+                                <option value="">{t("Select…")}</option>
                                 {tree?.corporations.map((c) => <option key={c.name}>{c.name}</option>)}
                             </Select>
                         </Field>
-                        <Field label="Zone">
+                        <Field label={t("Zone")}>
                             <Select value={zone} disabled={!corporation} onChange={(e) => { setZone(e.target.value); setWard(""); }}>
-                                <option value="">Select…</option>
+                                <option value="">{t("Select…")}</option>
                                 {zones.map((z) => <option key={z.name}>{z.name}</option>)}
                             </Select>
                         </Field>
-                        <Field label="Ward">
+                        <Field label={t("Ward")}>
                             <Select value={ward} disabled={!zone} onChange={(e) => setWard(e.target.value)}>
-                                <option value="">Select…</option>
+                                <option value="">{t("Select…")}</option>
                                 {wards.map((w) => <option key={w}>{w}</option>)}
                             </Select>
                         </Field>
@@ -194,34 +205,45 @@ export default function NewCitizenComplaint() {
                 )}
 
                 <Card>
-                    <CardTitle icon={<LocateFixed />} action={<span className="text-xs text-slate-400">Optional · recommended</span>}>Pin it on the map</CardTitle>
+                    <CardTitle icon={<LocateFixed />} action={<span className="text-xs text-slate-400">Optional · recommended</span>}>{t("Pin it on the map")}</CardTitle>
                     <p className="-mt-3 mb-4 text-sm text-slate-500">An exact pin helps the engineer find the spot without searching.</p>
                     <LocationPicker value={pin} onChange={setPin} />
                 </Card>
 
                 <Card>
-                    <CardTitle icon={<FileText />}>What&apos;s the problem?</CardTitle>
+                    <CardTitle icon={<FileText />}>{t("What's the problem?")}</CardTitle>
                     <div className="space-y-5">
-                        <Field label="Title" hint={`${title.length}/100`}>
+                        <Field label={t("Title")} hint={`${title.length}/100`}>
                             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Large pothole near the bus stop" maxLength={100} />
                         </Field>
-                        <Field label="Description" hint="Landmarks help the engineer find it faster">
+                        <Field label={t("Description")} hint="Landmarks help the engineer find it faster">
                             <TextArea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe the problem and the exact location…" />
                         </Field>
+                        {config?.aiEnabled && (
+                            <AiHelper
+                                title={title}
+                                description={description}
+                                place={{ corporation, zone, ward }}
+                                onApply={(t, d) => {
+                                    setTitle(t);
+                                    setDescription(d);
+                                }}
+                            />
+                        )}
                     </div>
                 </Card>
 
                 <Card>
-                    <CardTitle icon={<Camera />} action={<span className="text-xs text-slate-400">Optional · up to 3 MB</span>}>Photo</CardTitle>
+                    <CardTitle icon={<Camera />} action={<span className="text-xs text-slate-400">Optional · up to 3 MB</span>}>{t("Photo")}</CardTitle>
                     <PhotoPicker file={image} onChange={setImage} label="Add a photo of the problem" />
                 </Card>
 
                 <Alert kind="error">{error}</Alert>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Link href="/citizen/dashboard" className="text-sm font-semibold text-slate-600 hover:text-slate-900">Cancel</Link>
-                    <Button type="submit" loading={loading} className="min-w-48">
-                        {!loading && <Send />} {loading ? "Submitting…" : "Submit complaint"}
+                    <Link href="/citizen/dashboard" className="text-sm font-semibold text-slate-600 hover:text-slate-900">{t("Cancel")}</Link>
+                    <Button type="submit" loading={loading} disabled={blocked} title={blocked ? "Confirm your email first" : undefined} className="min-w-48">
+                        {!loading && <Send />} {loading ? t("Submitting…") : t("Submit complaint")}
                     </Button>
                 </div>
             </form>

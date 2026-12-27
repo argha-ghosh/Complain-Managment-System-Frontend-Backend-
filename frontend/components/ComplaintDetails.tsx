@@ -21,7 +21,7 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Complaint #{complaint.complaintId}</p>
-                    <h2 className="mt-1 text-2xl font-extrabold">{complaint.title}</h2>
+                    <h2 className="mt-1 text-2xl font-bold">{complaint.title}</h2>
                     <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500">
                         <MapPin className="w-4 h-4 text-brand-600" />
                         {complaint.corporation} · {complaint.zone} · {complaint.ward}
@@ -41,14 +41,14 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
                         const done = i <= stepIndex;
                         const current = i === stepIndex;
                         return (
-                            <li key={status} className="relative flex flex-col items-center text-center">
+                            <li key={status} aria-current={current ? "step" : undefined} className="relative flex flex-col items-center text-center">
                                 {i > 0 && (
                                     <span className={`absolute top-5 right-1/2 w-full h-1 -translate-y-1/2 rounded-full ${done ? "bg-brand-500" : "bg-slate-200"}`} aria-hidden />
                                 )}
                                 <span
                                     className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center ring-4 ring-surface transition ${
-                                        done ? "bg-brand-600 text-white shadow-glow" : "bg-slate-100 text-slate-400"
-                                    } ${current && status !== "Resolved" ? "animate-pulse" : ""}`}
+                                        done ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-400"
+                                    }`}
                                 >
                                     <Icon className="w-5 h-5" />
                                 </span>

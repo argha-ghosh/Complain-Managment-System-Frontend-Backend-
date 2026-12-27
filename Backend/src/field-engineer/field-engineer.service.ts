@@ -18,6 +18,7 @@ import {
 } from './DTO/field-engineer.dto';
 import { requireEnvValue } from '../common/jwt-secret';
 import { ActivityService, complaintLink } from '../activity/activity.service';
+import { SecurityService } from '../account/security.service';
 import type { Actor } from '../activity/any-user.guard';
 
 @Injectable()
@@ -39,6 +40,7 @@ export class FieldEngineerService {
     private readonly citizenComplaintRepository: Repository<CitizenComplaintEntity>,
 
     private readonly activity: ActivityService,
+    private readonly security: SecurityService,
   ) {}
 
   private sanitizeEngineer(
@@ -91,20 +93,30 @@ export class FieldEngineerService {
       );
     }
 
+    const record = {
+      role: 'field_engineer' as const,
+      id: engineer.id,
+      name: engineer.name,
+      email: engineer.email,
+    };
+    await this.security.assertNotLocked('field_engineer', record.id);
+
     if (!engineer.password) {
       throw new HttpException(
-        'Invalid email or password',
+        'This account signs in with Google. Use "Continue with Google", or reset your password to set one.',
         HttpStatus.UNAUTHORIZED,
       );
     }
 
     const isMatch = await bcrypt.compare(dto.password, engineer.password);
     if (!isMatch) {
+      await this.security.loginFailed(record);
       throw new HttpException(
         'Invalid email or password',
         HttpStatus.UNAUTHORIZED,
       );
     }
+    await this.security.loginSucceeded(record);
 
     const token = jwt.sign(
       { id: engineer.id, email: engineer.email, role: 'field_engineer' },

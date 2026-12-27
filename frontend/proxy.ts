@@ -4,7 +4,8 @@ import { ROLE_HOME, ROLE_LOGIN, roleForPath, type Role } from "./lib/roles";
 // Pages anyone can open (exact match)
 const publicRoutes = [
     "/", "/About", "/track", "/map",
-    "/login", "/register",
+    "/login", "/register", "/forgot-password", "/reset-password", "/verify-email",
+    "/transparency", "/offline",
 ];
 
 // Old sign-in / sign-up addresses → the shared pages
@@ -48,7 +49,10 @@ export function proxy(request: NextRequest) {
     if (needed) {
         // Not logged in → that area's login page
         if (!role) {
-            return NextResponse.redirect(new URL(ROLE_LOGIN[needed], request.url));
+            // Remember the page so sign-in can bring them back to it
+            const login = new URL(ROLE_LOGIN[needed], request.url);
+            login.searchParams.set("next", pathname + request.nextUrl.search);
+            return NextResponse.redirect(login);
         }
         // Logged in as a different role → your own home
         if (role !== needed) {
@@ -61,6 +65,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
     matcher: [
-        "/((?!_next/static|_next/image|favicon.ico|service-worker.js|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+        "/((?!_next/static|_next/image|favicon.ico|service-worker.js|manifest.webmanifest|icons/|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
     ],
 };

@@ -1,5 +1,7 @@
 import {
+  Body,
   Controller,
+  Post,
   Delete,
   Get,
   Param,
@@ -11,6 +13,15 @@ import {
 } from '@nestjs/common';
 import { ActivityService } from './activity.service';
 import { AnyUserGuard, type ActorRequest } from './any-user.guard';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { Throttle } from '@nestjs/throttler';
+
+class PostMessageDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Write a message first' })
+  @MaxLength(2000, { message: 'Messages can be at most 2000 characters' })
+  body!: string;
+}
 
 @UseGuards(AnyUserGuard)
 @Controller()
@@ -43,5 +54,22 @@ export class ActivityController {
   @Get('complaints/:id/timeline')
   timeline(@Req() req: ActorRequest, @Param('id', ParseIntPipe) id: number) {
     return this.activity.timeline(id, req.actor);
+  }
+
+  // GET /complaints/:id/messages — chat thread, oldest first
+  @Get('complaints/:id/messages')
+  messages(@Req() req: ActorRequest, @Param('id', ParseIntPipe) id: number) {
+    return this.activity.listMessages(id, req.actor);
+  }
+
+  // POST /complaints/:id/messages { body }
+  @Post('complaints/:id/messages')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  send(
+    @Req() req: ActorRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: PostMessageDto,
+  ) {
+    return this.activity.postMessage(id, req.actor, dto.body);
   }
 }

@@ -4,20 +4,34 @@ import * as bcrypt from 'bcryptjs';
 import { ZOfficerService } from '../Zone Officer/ZOfficer.service';
 import { LoginDto } from './DTO/login.dto';
 import { ZOfficerEntity } from '../Zone Officer/Entity/ZOfficer.entity';
+import { SecurityService } from '../account/security.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly zOfficerService: ZOfficerService,
     private readonly jwtService: JwtService,
+    private readonly security: SecurityService,
   ) {}
 
   async login(dto: LoginDto) {
     const user: ZOfficerEntity | null = await this.zOfficerService.findByEmail(
       dto.email,
     );
-    if (!user || !user.password) {
+    if (!user) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+    const record = {
+      role: 'zone_officer' as const,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    };
+    await this.security.assertNotLocked('zone_officer', record.id);
+    if (!user.password) {
+      throw new UnauthorizedException(
+        'This account signs in with Google. Use "Continue with Google", or reset your password to set one.',
+      );
     }
 
     const stored = user.password;
@@ -35,8 +49,10 @@ export class AuthService {
     }
 
     if (!match) {
+      await this.security.loginFailed(record);
       throw new UnauthorizedException('Invalid email or password');
     }
+    await this.security.loginSucceeded(record);
 
     const payload = { sub: user.id, email: user.email };
     const access_token = await this.jwtService.signAsync(payload);

@@ -35,6 +35,9 @@ import { diskStorage, MulterError } from 'multer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { OtpService } from '../otp.service';
+import { Audited, bodyField, param } from '../account/audited';
+import { AuthThrottle, MailThrottle } from '../common/throttle';
+import { cleanUploadedImage } from '../common/image';
 
 type OfficerRequest = Request & { user: { userId: number; email: string } };
 
@@ -51,6 +54,7 @@ export class ZOfficerController {
   // Send OTP — used by sign-up and by "change email", so the address
   // usually does not belong to an existing officer yet.
   @Post('send-otp')
+  @MailThrottle()
   async sendOtp(@Body('email') email: string) {
     const normalized =
       typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -66,6 +70,7 @@ export class ZOfficerController {
 
   // Verify OTP
   @Post('verify-otp')
+  @AuthThrottle()
   verifyOtp(@Body() body: { email: string; otp: string }) {
     const email = (body?.email ?? '').trim().toLowerCase();
     const isValid = this.otpService.verifyOtp(email, String(body?.otp ?? ''));
@@ -79,6 +84,8 @@ export class ZOfficerController {
   // Create Zone Officer (public sign-up) — the email must have passed
   // OTP verification within the last 15 minutes.
   @Post('create-ZoneOfficer')
+  @AuthThrottle()
+  @Audited('officer_signed_up', bodyField('email'))
   @UsePipes(new ValidationPipe())
   async CreateZoneOfficer(
     @Body() CreateZoneOfficerDto: CreateZoneOfficerDto,
@@ -105,6 +112,7 @@ export class ZOfficerController {
   // Create Zone Officer as an admin — no OTP needed
   @UseGuards(AuthGuard('admin-jwt'))
   @Post('admin-create')
+  @Audited('officer_created', bodyField('email'))
   @UsePipes(new ValidationPipe())
   async adminCreateZoneOfficer(
     @Body() dto: CreateZoneOfficerDto,
@@ -124,6 +132,7 @@ export class ZOfficerController {
   // Update Zone Officer by ID (zone officer or admin token)
   @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
   @Put('update/:id')
+  @Audited('officer_updated', param('officer'))
   async updateZoneOfficer(
     @Param('id', ParseIntPipe) id: number,
     @Body() UpdateZoneOfficerDto: UpdateZoneOfficerDto,
@@ -137,6 +146,7 @@ export class ZOfficerController {
   // Delete Zone Officer by ID
   @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
   @Delete('delete-zone-officer/:id')
+  @Audited('officer_deleted', param('officer'))
   async deleteZoneOfficer(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<{ message: string }> {
@@ -153,6 +163,7 @@ export class ZOfficerController {
   // Create Complaint
   @UseGuards(AuthGuard('jwt'))
   @Post('create-complaint')
+  @Audited('field_report_created', bodyField('title'))
   @UsePipes(new ValidationPipe())
   async createComplaint(
     @Body() CreateComplaintDto: CreateComplaintDto & { zoneOfficerId?: number },
@@ -163,6 +174,7 @@ export class ZOfficerController {
   // Update Complaint Status
   @UseGuards(AuthGuard('jwt'))
   @Patch('update-complaint/:id')
+  @Audited('field_report_updated', param('field report'))
   @UsePipes(new ValidationPipe())
   async updateComplaintStatus(
     @Param('id', ParseIntPipe) id: number,
@@ -177,6 +189,7 @@ export class ZOfficerController {
   // Delete Complaint
   @UseGuards(AuthGuard('jwt'))
   @Delete('delete-complaint/:id')
+  @Audited('field_report_deleted', param('field report'))
   @UsePipes(new ValidationPipe())
   async deleteComplaint(
     @Param('id', ParseIntPipe) id: number,
@@ -240,6 +253,7 @@ export class ZOfficerController {
   // Upload the signed-in officer's NID scan (replaces any earlier one)
   @UseGuards(AuthGuard('jwt'))
   @Post('upload-nid')
+  @Audited('officer_nid_uploaded')
   @UseInterceptors(
     FileInterceptor('image', {
       fileFilter: (req, file, cb) => {
@@ -272,6 +286,7 @@ export class ZOfficerController {
     if (!file) {
       throw new HttpException('No file uploaded', HttpStatus.BAD_REQUEST);
     }
+    await cleanUploadedImage(file);
     const previous = await this.ZOfficerService.setNidImage(
       Number(req.user.userId),
       file.filename,

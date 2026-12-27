@@ -6,10 +6,12 @@ import { Bell, BellOff, CheckCheck, Trash2 } from "lucide-react";
 import api from "@/lib/api";
 import { Spinner } from "@/components/ui";
 import { toast } from "@/components/feedback";
+import { useRealtime } from "@/lib/realtime";
 
 type Notification = { id: number; title: string; message: string; link?: string | null; read: boolean; createdAt: string };
 
-const POLL_MS = 30_000;
+// Live pushes arrive over the socket; polling is only the fallback
+const POLL_MS = 120_000;
 
 export function timeAgo(value: string) {
     const s = Math.round((Date.now() - new Date(value).getTime()) / 1000);
@@ -23,7 +25,7 @@ export function timeAgo(value: string) {
     return new Date(value).toLocaleDateString("en-GB", { dateStyle: "medium" });
 }
 
-/** Navbar bell: unread count, a dropdown list, mark as read. Polls every 30 s while the tab is visible. */
+/** Navbar bell: unread count, a dropdown list, mark as read. Updates live, and polls every 2 min as a fallback. */
 export default function NotificationBell({ align = "right" }: { align?: "left" | "right" }) {
     const router = useRouter();
     const pathname = usePathname();
@@ -56,6 +58,9 @@ export default function NotificationBell({ align = "right" }: { align?: "left" |
             window.removeEventListener("focus", onFocus);
         };
     }, [load]);
+
+    // Pushed by the server the moment something happens
+    useRealtime("notification", load);
 
     // The workspace stays mounted while you move between pages: refresh on each page change
     useEffect(load, [pathname, load]);

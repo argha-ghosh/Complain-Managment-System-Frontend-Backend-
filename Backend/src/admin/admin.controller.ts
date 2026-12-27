@@ -39,6 +39,9 @@ import {
   UpdateProfileDTO,
 } from './DTO/AdminOperationsDTO';
 import { AdminLoginDTO } from './DTO/AdminLoginDTO';
+import { Audited, bodyField, param } from '../account/audited';
+import { AuthThrottle, MailThrottle } from '../common/throttle';
+import { cleanUploadedImage } from '../common/image';
 type AdminRequest = Request & { user: { id: number; email: string } };
 
 // Admins may change only their own account and profile
@@ -74,6 +77,7 @@ export class AdminController {
 
   // Auth
   @Post('signin')
+  @AuthThrottle()
   async signin(@Body() mydto: AdminLoginDTO) {
     const result = await this.adminService.signin(mydto);
     if (!result) {
@@ -90,6 +94,8 @@ export class AdminController {
 
   // First-run setup: creates the very first admin. Refused once any admin exists.
   @Post('setup')
+  @AuthThrottle()
+  @Audited('admin_setup', bodyField('email'))
   @UsePipes(new ValidationPipe())
   async setup(@Body() dto: AdminDTO) {
     if ((await this.adminService.countAdmins()) > 0) {
@@ -105,6 +111,7 @@ export class AdminController {
   // Admin CRUD
   @UseGuards(AuthGuard('admin-jwt'))
   @Post('createAdmin')
+  @Audited('admin_created', bodyField('email'))
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
@@ -124,10 +131,11 @@ export class AdminController {
     }),
   )
   @UsePipes(new ValidationPipe())
-  createAdmin(
+  async createAdmin(
     @UploadedFile() file: Express.Multer.File,
     @Body() dto: AdminDTO,
-  ): object {
+  ): Promise<object> {
+    await cleanUploadedImage(file);
     dto.filename = file ? file.filename : '';
     return this.adminService.createAdmin(dto);
   }
@@ -156,12 +164,14 @@ export class AdminController {
 
   @UseGuards(AuthGuard('admin-jwt'))
   @Delete('delete/:id')
+  @Audited('admin_deleted', param('admin'))
   deleteAdmin(@Param('id', ParseIntPipe) id: number): object {
     return this.adminService.deleteAdmin(id);
   }
 
   @UseGuards(AuthGuard('admin-jwt'))
   @Put('update/:id')
+  @Audited('admin_updated', param('admin'))
   updateAdmin(
     @Param('id', ParseIntPipe) id: number,
     @Body() mydata: UpdateAdminDTO,
@@ -174,6 +184,7 @@ export class AdminController {
   // Replace the signed-in admin's photo
   @UseGuards(AuthGuard('admin-jwt'))
   @Post('photo')
+  @Audited('admin_photo_changed')
   @UseInterceptors(photoUpload)
   async uploadPhoto(
     @UploadedFile() file: Express.Multer.File,
@@ -181,6 +192,7 @@ export class AdminController {
   ) {
     if (!file)
       throw new HttpException('No file uploaded', HttpStatus.BAD_REQUEST);
+    await cleanUploadedImage(file);
     const previous = await this.adminService.setPhoto(
       Number(req.user.id),
       file.filename,
@@ -241,6 +253,7 @@ export class AdminController {
 
   @UseGuards(AuthGuard('admin-jwt'))
   @Post('createOfficer')
+  @Audited('roster_officer_created', bodyField('email'))
   createOfficer(@Body() data: CreateManagedOfficerDTO) {
     return this.adminService.createOfficer(data);
   }
@@ -253,6 +266,7 @@ export class AdminController {
 
   @UseGuards(AuthGuard('admin-jwt'))
   @Delete('officer/:id')
+  @Audited('roster_officer_deleted', param('roster officer'))
   deleteOfficer(@Param('id', ParseIntPipe) id: number) {
     return this.adminService.deleteOfficer(id);
   }
@@ -265,6 +279,7 @@ export class AdminController {
 
   @UseGuards(AuthGuard('admin-jwt'))
   @Put('officer/:id')
+  @Audited('roster_officer_updated', param('roster officer'))
   updateOfficer(
     @Param('id', ParseIntPipe) id: number,
     @Body() data: UpdateManagedOfficerDTO,
@@ -284,6 +299,8 @@ export class AdminController {
   // Mail
   @UseGuards(AuthGuard('admin-jwt'))
   @Post('sendmail')
+  @MailThrottle()
+  @Audited('email_sent', bodyField('email'), bodyField('subject'))
   sendMail(@Body() data: SendMailDTO) {
     return this.adminService.sendmail(data);
   }

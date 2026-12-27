@@ -41,3 +41,14 @@ export function roleForPath(pathname: string): Role | null {
     if (pathname.startsWith("/admin")) return "admin";
     return null;
 }
+
+/**
+ * Where to go after signing in: the page the person was trying to open
+ * (?next=, set by the proxy) when it belongs to the role they signed in as,
+ * otherwise that role's home. Only same-site paths are accepted.
+ */
+export function homeAfterSignIn(role: Role, search: string): string {
+    const next = new URLSearchParams(search).get("next");
+    if (next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") && roleForPath(next) === role) return next;
+    return ROLE_HOME[role];
+}

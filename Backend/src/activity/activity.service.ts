@@ -9,6 +9,17 @@ import { DataSource, Repository } from 'typeorm';
 import { NotificationEntity, type Role } from './notification.entity';
 import { ComplaintEventEntity, type EventType } from './complaint-event.entity';
 import type { Actor } from './any-user.guard';
+import { ComplaintMessageEntity } from './complaint-message.entity';
+import { MailService, appUrl } from '../account/mail.service';
+import { UsersService } from '../account/users.service';
+import { SecurityService } from '../account/security.service';
+import {
+  RealtimeService,
+  STAFF_ROOM,
+  userRoom,
+} from '../realtime/realtime.service';
+
+type Recipient = { role: Role; id: number };
 
 const NAME_TABLE: Record<Role, string> = {
   citizen: 'citizen',
@@ -33,8 +44,64 @@ export class ActivityService {
     private readonly notifications: Repository<NotificationEntity>,
     @InjectRepository(ComplaintEventEntity)
     private readonly events: Repository<ComplaintEventEntity>,
+    @InjectRepository(ComplaintMessageEntity)
+    private readonly messages: Repository<ComplaintMessageEntity>,
     @InjectDataSource() private readonly db: DataSource,
+    private readonly mail: MailService,
+    private readonly users: UsersService,
+    private readonly security: SecurityService,
+    private readonly realtime: RealtimeService,
   ) {}
+
+  /** Live push + email for notifications that were just saved. */
+  private deliver(
+    recipients: Recipient[],
+    title: string,
+    message: string,
+    link?: (r: Recipient) => string | undefined,
+  ) {
+    for (const r of recipients) {
+      this.realtime.toUser(r.role, r.id, 'notification', {
+        title,
+        message,
+        link: link?.(r),
+      });
+    }
+    void this.email(recipients, title, message, link);
+  }
+
+  private async email(
+    recipients: Recipient[],
+    title: string,
+    message: string,
+    link?: (r: Recipient) => string | undefined,
+  ) {
+    if (!this.mail.enabled || !recipients.length) return;
+    try {
+      const [contacts, optedOut] = await Promise.all([
+        this.users.contacts(recipients),
+        this.security.emailOptOuts(recipients),
+      ]);
+      for (const r of recipients) {
+        const key = `${r.role}:${r.id}`;
+        const person = contacts.get(key);
+        if (!person || optedOut.has(key)) continue;
+        const path = link?.(r);
+        await this.mail.send(person.email, {
+          subject: title,
+          title,
+          paragraphs: [`Hello ${person.name},`, message],
+          button: path
+            ? { label: 'Open in the app', url: `${appUrl()}${path}` }
+            : undefined,
+          footnote:
+            'You get these emails because notifications are on for your account. You can turn them off on your profile page.',
+        });
+      }
+    } catch (err) {
+      this.logger.warn(`Could not email notification: ${String(err)}`);
+    }
+  }
 
   // ── Notifications ──────────────────────────────────────────────────────
 
@@ -56,6 +123,7 @@ export class ActivityService {
         link,
         read: false,
       });
+      this.deliver([{ role, id: recipientId }], title, message, () => link);
     } catch (err) {
       this.logger.warn(`Could not save notification: ${String(err)}`);
     }
@@ -76,8 +144,13 @@ export class ActivityService {
     if (!pending) await this.notify(role, recipientId, title, message, link);
   }
 
-  /** Notify every zone officer and every admin. */
-  async notifyStaff(title: string, message: string, complaintId?: number) {
+  /** Notify every zone officer and every admin. With once, people who still have the same unread title are skipped. */
+  async notifyStaff(
+    title: string,
+    message: string,
+    complaintId?: number,
+    once = false,
+  ) {
     try {
       const officers = await this.db.query<{ id: number }[]>(
         'SELECT id FROM zone_officer',
@@ -99,7 +172,34 @@ export class ActivityService {
           link: complaintId ? complaintLink.admin(complaintId) : undefined,
         })),
       ].map((r) => ({ ...r, title, message, read: false }));
-      if (rows.length) await this.notifications.insert(rows);
+      let targets = rows;
+      if (once && rows.length) {
+        const pending = await this.db.query<
+          { recipientRole: Role; recipientId: number }[]
+        >(
+          `SELECT "recipientRole", "recipientId" FROM notification
+            WHERE read = false AND title = $1 AND "recipientRole" IN ('zone_officer', 'admin')`,
+          [title],
+        );
+        const skip = new Set(
+          pending.map((p) => `${p.recipientRole}:${p.recipientId}`),
+        );
+        targets = rows.filter(
+          (r) => !skip.has(`${r.recipientRole}:${r.recipientId}`),
+        );
+      }
+      if (targets.length) {
+        await this.notifications.insert(targets);
+        this.deliver(
+          targets.map((r) => ({ role: r.recipientRole, id: r.recipientId })),
+          title,
+          message,
+          (r) =>
+            complaintId
+              ? complaintLink[r.role as 'zone_officer' | 'admin'](complaintId)
+              : undefined,
+        );
+      }
     } catch (err) {
       this.logger.warn(`Could not notify staff: ${String(err)}`);
     }
@@ -177,14 +277,46 @@ export class ActivityService {
     } catch (err) {
       this.logger.warn(`Could not log complaint event: ${String(err)}`);
     }
+    void this.pushUpdate(complaintId, type);
+  }
+
+  /** Everyone who can see this complaint: its citizen, its engineers and staff. */
+  private async audienceRooms(complaintId: number): Promise<string[]> {
+    const rooms = [STAFF_ROOM];
+    const owner = await this.db.query<{ citizenId: number | null }[]>(
+      'SELECT "citizenId" FROM citizen_complaint WHERE "complaintId" = $1',
+      [complaintId],
+    );
+    if (owner[0]?.citizenId != null)
+      rooms.push(userRoom('citizen', owner[0].citizenId));
+    const engineers = await this.db.query<{ engineerId: number }[]>(
+      'SELECT DISTINCT "engineerId" FROM engineer_assignment WHERE "complaintId" = $1 AND "engineerId" IS NOT NULL',
+      [complaintId],
+    );
+    for (const e of engineers)
+      rooms.push(userRoom('field_engineer', e.engineerId));
+    return rooms;
+  }
+
+  /** Tells open pages that this complaint changed, so they reload it. */
+  async pushUpdate(complaintId: number, type: string) {
+    try {
+      this.realtime.toMany(
+        await this.audienceRooms(complaintId),
+        'complaint:updated',
+        { complaintId, type },
+      );
+    } catch (err) {
+      this.logger.warn(`Could not push update: ${String(err)}`);
+    }
   }
 
   async removeForComplaint(complaintId: number) {
     await this.events.delete({ complaintId });
   }
 
-  /** Timeline, oldest first. Citizens see their own complaints; engineers the ones assigned to them. */
-  async timeline(complaintId: number, actor: Actor) {
+  /** Throws unless the actor may see this complaint: its citizen, an engineer on it, or staff. */
+  async assertAccess(complaintId: number, actor: Actor) {
     const rows = await this.db.query<{ citizenId: number | null }[]>(
       'SELECT "citizenId" FROM citizen_complaint WHERE "complaintId" = $1',
       [complaintId],
@@ -202,9 +334,95 @@ export class ActivityService {
       if (!assigned.length)
         throw new ForbiddenException('This complaint is not assigned to you');
     }
+    return { citizenId: rows[0].citizenId };
+  }
+
+  /** Timeline, oldest first. Citizens see their own complaints; engineers the ones assigned to them. */
+  async timeline(complaintId: number, actor: Actor) {
+    await this.assertAccess(complaintId, actor);
     return this.events.find({
       where: { complaintId },
       order: { createdAt: 'ASC', id: 'ASC' },
     });
+  }
+
+  // ── Complaint chat ─────────────────────────────────────────────────────
+
+  async listMessages(complaintId: number, actor: Actor) {
+    await this.assertAccess(complaintId, actor);
+    return this.messages.find({
+      where: { complaintId },
+      order: { createdAt: 'ASC', id: 'ASC' },
+      take: 500,
+    });
+  }
+
+  async postMessage(complaintId: number, actor: Actor, body: string) {
+    const { citizenId } = await this.assertAccess(complaintId, actor);
+    const text = body.trim();
+    if (!text) throw new ForbiddenException('Write a message first');
+    const senderName = (await this.actorName(actor)) ?? 'Someone';
+    const saved = await this.messages.save(
+      this.messages.create({
+        complaintId,
+        senderRole: actor.role,
+        senderId: actor.id,
+        senderName,
+        body: text,
+      }),
+    );
+
+    this.realtime.toMany(
+      await this.audienceRooms(complaintId),
+      'chat:message',
+      { complaintId, message: saved },
+    );
+
+    // Notify the other side once per unread thread
+    const title = `New message on complaint #${complaintId}`;
+    const preview = `${senderName}: ${text.length > 140 ? `${text.slice(0, 140)}…` : text}`;
+    const unread = (role: Role, id: number) =>
+      this.notifications.count({
+        where: { recipientRole: role, recipientId: id, title, read: false },
+      });
+    if (
+      citizenId != null &&
+      !(actor.role === 'citizen' && actor.id === citizenId)
+    ) {
+      if (!(await unread('citizen', citizenId))) {
+        await this.notify(
+          'citizen',
+          citizenId,
+          title,
+          preview,
+          complaintLink.citizen(complaintId),
+        );
+      }
+    }
+    const engineers = await this.db.query<
+      { engineerId: number; assignmentId: number }[]
+    >(
+      `SELECT DISTINCT ON ("engineerId") "engineerId", "assignmentId" FROM engineer_assignment
+        WHERE "complaintId" = $1 AND "engineerId" IS NOT NULL
+        ORDER BY "engineerId", "assignmentId" DESC`,
+      [complaintId],
+    );
+    for (const e of engineers) {
+      if (actor.role === 'field_engineer' && actor.id === e.engineerId)
+        continue;
+      if (!(await unread('field_engineer', e.engineerId))) {
+        await this.notify(
+          'field_engineer',
+          e.engineerId,
+          title,
+          preview,
+          `/field-engineer/assignments/${e.assignmentId}`,
+        );
+      }
+    }
+    if (actor.role === 'citizen' || actor.role === 'field_engineer') {
+      await this.notifyStaff(title, preview, complaintId, true);
+    }
+    return saved;
   }
 }

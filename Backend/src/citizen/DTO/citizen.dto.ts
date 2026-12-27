@@ -11,6 +11,7 @@ import {
   IsIn,
   IsDateString,
   ValidateIf,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -138,4 +139,31 @@ export class CreateFeedbackDto {
   @IsOptional()
   @IsNumber()
   citizenId!: number;
+}
+
+export class AiAssistDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Write a short title first' })
+  @MaxLength(200)
+  title!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Describe the problem first' })
+  @MaxLength(4000)
+  description!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  corporation?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  zone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  ward?: string;
 }

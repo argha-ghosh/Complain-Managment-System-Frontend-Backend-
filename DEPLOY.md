@@ -59,6 +59,11 @@ nothing to run by hand.
    | `JWT_SECRET`, `ADMIN_JWT_SECRET`, `SESSION_SECRET` | the three new secrets |
    | `CORS_ORIGIN` | your website address, e.g. `https://dhaka-drainage.vercel.app` (comma-separate several) |
    | `GMAIL_USER`, `GMAIL_PASSWORD` | the Gmail address and App Password |
+   | `FRONTEND_URL` | your website address; used for links in emails (reset, confirm, notifications) |
+   | `GOOGLE_CLIENT_ID` | optional: turns on "Sign in with Google" (see *Optional features*) |
+   | `ANTHROPIC_API_KEY` | optional: turns on the AI report helper |
+   | `REQUIRE_EMAIL_VERIFICATION` | `true` (default) makes citizens confirm their email before reporting |
+   | `ESCALATION_ENABLED` | `true` (default) raises overdue complaints and reminds engineers |
    | `PUSHER_*` | optional; leave unset to skip browser push |
 
    Don't set `PORT`: Render provides it, and the API reads it.
@@ -100,6 +105,29 @@ node .next/standalone/server.js
 
 Copy `.next/static` to `.next/standalone/.next/static` and `public` to
 `.next/standalone/public` before starting. Put Nginx or Caddy in front for HTTPS.
+
+### Optional features
+
+- **Sign in with Google.** Google Cloud Console → APIs & Services → Credentials → *Create
+  credentials → OAuth client ID* → *Web application*. Under *Authorised JavaScript origins*
+  add `http://localhost:5000` and your website address. Copy the client ID into
+  `GOOGLE_CLIENT_ID` on the API (the website reads it from the API, nothing to set there).
+  Citizens get an account on first use; officers, engineers and admins must already have an
+  account with the same email.
+- **AI report helper.** Create an API key in the Claude Console (platform.claude.com → API
+  keys) and set `ANTHROPIC_API_KEY`. New reports are then sorted into a category, given a
+  suggested priority and a one-line summary for staff, and citizens get an
+  "Improve with AI" button. Usage is billed to that Console account. Leave the key empty and
+  everything else works as before.
+- **Email.** Password reset, email confirmation and notification emails all use
+  `GMAIL_USER` / `GMAIL_PASSWORD` (or `MAIL_HOST`… for another SMTP server). Without
+  them the links are printed to the API log in development and citizens aren't asked to
+  confirm their email.
+- **Live updates** use WebSockets on the API's own address; Render supports them with no
+  extra setup. Behind your own Nginx, pass the `Upgrade` and `Connection` headers for
+  `/socket.io/`.
+- **Installable app.** The site is a PWA: on HTTPS, Chrome/Edge/Android offer "Install",
+  and pages opened before keep working offline.
 
 ## 5. First run
 

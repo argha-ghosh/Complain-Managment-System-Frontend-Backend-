@@ -23,12 +23,9 @@ export default async function OfficerDetail({ params }: { params: Promise<{ id: 
             </Link>
 
             <Card className="!p-0 overflow-hidden">
-                <div className="h-24 bg-gradient-to-r from-brand-600 via-brand-500 to-amber-400" />
-                <div className="px-6 sm:px-8 pb-8">
-                    <div className="-mt-10">
-                        <Avatar name={officer.name} size="w-20 h-20 text-2xl ring-4" />
-                    </div>
-                    <h1 className="mt-4 text-2xl font-extrabold">{officer.name}</h1>
+                <div className="px-6 sm:px-8 py-7">
+                    <Avatar name={officer.name} size="w-16 h-16 text-xl" />
+                    <h1 className="mt-4 font-display text-3xl font-bold">{officer.name}</h1>
                     <div className="mt-1"><Badge tone="brand">Zone officer</Badge></div>
 
                     <dl className="mt-8 divide-y divide-slate-100">

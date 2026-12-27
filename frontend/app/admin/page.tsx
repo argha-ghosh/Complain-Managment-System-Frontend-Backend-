@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, BarChart3, ClipboardList, HardHat, Landmark, Mail, ShieldCheck, Star, MapPinned, Map as MapIcon } from "lucide-react";
+import { ArrowRight, BarChart3, ClipboardList, HardHat, Landmark, Mail, ScrollText, ShieldCheck, Star, MapPinned, Map as MapIcon } from "lucide-react";
 import api, { apiErrorMessage } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
 import type { CitizenComplaint } from "@/lib/types";
@@ -19,6 +19,7 @@ const SECTIONS = [
     { href: "/admin/engineers", Icon: HardHat, tone: "amber" as const, title: "Field engineers", text: "Register engineers who carry out repairs." },
     { href: "/admin/admins", Icon: Landmark, tone: "indigo" as const, title: "Admins", text: "Manage administrator accounts." },
     { href: "/admin/mail", Icon: Mail, tone: "rose" as const, title: "Send email", text: "Email an officer, engineer or citizen." },
+    { href: "/admin/audit", Icon: ScrollText, tone: "slate" as const, title: "Audit log", text: "Who signed in, changed or deleted what, and when." },
 ];
 
 // Colours for the status breakdown bar

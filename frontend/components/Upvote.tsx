@@ -32,8 +32,8 @@ export default function UpvoteButton({ complaintId, count, upvoted, disabled, on
             disabled={disabled || busy}
             aria-pressed={upvoted}
             title={upvoted ? "You're affected too — click to undo" : "I'm affected by this too"}
-            className={`inline-flex items-center gap-1.5 rounded-lg font-semibold transition disabled:opacity-60 ${size === "sm" ? "h-8 px-2.5 text-xs" : "h-9 px-3 text-sm"} ${
-                upvoted ? "bg-brand-600 text-white shadow-glow hover:bg-brand-700" : "bg-surface text-slate-700 ring-1 ring-slate-300 hover:ring-brand-400 hover:text-brand-700"
+            className={`inline-flex items-center gap-1.5 rounded-md font-semibold transition-colors disabled:opacity-60 ${size === "sm" ? "h-8 px-2.5 text-xs" : "h-9 px-3 text-sm"} ${
+                upvoted ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-surface text-slate-800 border border-slate-300 hover:border-slate-500"
             }`}
         >
             <ThumbsUp className={`${size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} ${upvoted ? "fill-white/30" : ""}`} />

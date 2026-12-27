@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRealtime } from "@/lib/realtime";
 import { CheckCircle2, ChevronRight, ClipboardList, Clock, MapPin, Megaphone, Plus, Wrench } from "lucide-react";
 import api, { apiErrorMessage, uploadUrl } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
 import type { CitizenComplaint } from "@/lib/types";
 import { Alert, ButtonLink, Card, CardTitle, EmptyState, PageHeader, PageShell, StatCard, Stars, StatusBadge, Tabs, formatDate } from "@/components/ui";
+import VerifyBanner from "@/components/VerifyBanner";
+import { useT } from "@/components/i18n";
 
 const FILTERS = ["All", "Pending", "In Progress", "Resolved", "Rejected"];
 
@@ -15,13 +18,18 @@ export default function CitizenDashboard() {
     const [complaints, setComplaints] = useState<CitizenComplaint[] | null>(null);
     const [error, setError] = useState("");
     const [filter, setFilter] = useState("All");
+    const t = useT();
 
-    useEffect(() => {
-        if (!me?.id) return;
-        api.get<CitizenComplaint[]>(`/citizen/${me.id}/complaints`)
+    const myId = me?.id;
+    const load = useCallback(() => {
+        if (!myId) return;
+        api.get<CitizenComplaint[]>(`/citizen/${myId}/complaints`)
             .then((res) => setComplaints(res.data))
             .catch((err) => setError(apiErrorMessage(err, "Could not load your complaints.")));
-    }, [me?.id]);
+    }, [myId]);
+    useEffect(load, [load]);
+    // Changes made by officers or engineers appear without a refresh
+    useRealtime("complaint:updated", load);
 
     const count = (status: string) => complaints?.filter((c) => status === "All" || c.status === status).length ?? 0;
     const visible = (complaints ?? []).filter((c) => filter === "All" || c.status === filter);
@@ -30,18 +38,19 @@ export default function CitizenDashboard() {
     return (
         <PageShell>
             <PageHeader
-                eyebrow="Citizen"
+                eyebrow={t("Citizen")}
                 icon={<ClipboardList />}
-                title={`Welcome${me?.name ? `, ${me.name.split(" ")[0]}` : ""}`}
-                subtitle="Follow the problems you've reported."
-                action={<ButtonLink href="/citizen/complaints/new"><Plus /> Report a problem</ButtonLink>}
+                title={`${t("Welcome")}${me?.name ? `, ${me.name.split(" ")[0]}` : ""}`}
+                subtitle={t("Follow the problems you've reported.")}
+                action={<ButtonLink href="/citizen/complaints/new"><Plus /> {t("Report a problem")}</ButtonLink>}
             />
+            <VerifyBanner />
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                <StatCard icon={<ClipboardList />} label="Reported" value={complaints ? count("All") : "…"} tone="slate" />
-                <StatCard icon={<Clock />} label="Waiting for review" value={complaints ? count("Pending") : "…"} tone="amber" />
-                <StatCard icon={<Wrench />} label="Being repaired" value={complaints ? count("In Progress") : "…"} tone="indigo" />
-                <StatCard icon={<CheckCircle2 />} label="Resolved" value={complaints ? count("Resolved") : "…"} tone="brand" />
+                <StatCard icon={<ClipboardList />} label={t("Reported")} value={complaints ? count("All") : "…"} tone="slate" />
+                <StatCard icon={<Clock />} label={t("Waiting for review")} value={complaints ? count("Pending") : "…"} tone="amber" />
+                <StatCard icon={<Wrench />} label={t("Being repaired")} value={complaints ? count("In Progress") : "…"} tone="indigo" />
+                <StatCard icon={<CheckCircle2 />} label={t("Resolved")} value={complaints ? count("Resolved") : "…"} tone="brand" />
             </div>
 
             <div className="space-y-4 mb-6">
@@ -67,7 +76,7 @@ export default function CitizenDashboard() {
                     <EmptyState icon={<Megaphone />}>
                         <p className="font-semibold text-slate-700">You haven&apos;t reported anything yet.</p>
                         <p className="mt-1">Seen a pothole or a blocked drain? It only takes a minute.</p>
-                        <ButtonLink href="/citizen/complaints/new" className="mt-4"><Plus /> Report a problem</ButtonLink>
+                        <ButtonLink href="/citizen/complaints/new" className="mt-4"><Plus /> {t("Report a problem")}</ButtonLink>
                     </EmptyState>
                 )}
                 {complaints && complaints.length > 0 && visible.length === 0 && <EmptyState>No complaints with this status.</EmptyState>}

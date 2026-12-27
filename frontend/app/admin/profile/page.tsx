@@ -8,6 +8,7 @@ import type { Admin } from "@/lib/types";
 import PhotoPicker from "@/components/PhotoPicker";
 import { DetailList, DetailRow, ProfileHero, useAuthedImage } from "@/components/profileKit";
 import { Alert, Button, Card, CardTitle, EmptyState, Field, Input, PageShell, Select } from "@/components/ui";
+import AccountPanel from "@/components/AccountPanel";
 
 export default function AdminProfilePage() {
     const me = useSessionUser();
@@ -51,6 +52,9 @@ export default function AdminProfilePage() {
                     <PhotoCard hasPhoto={!!admin.filename} onSaved={() => { load(); setPhotoVersion((v) => v + 1); }} />
                     <OfficeCard admin={admin} onSaved={load} />
                 </div>
+            </div>
+            <div className="mt-6">
+                <AccountPanel />
             </div>
         </PageShell>
     );
@@ -238,7 +242,7 @@ function PhotoCard({ hasPhoto, onSaved }: { hasPhoto: boolean; onSaved: () => vo
         if (!file) return;
         setError("");
         setSuccess("");
-        if (file.size > 300_000) return setError("The photo must be under 300 KB.");
+        if (file.size > 5_000_000) return setError("The photo must be under 5 MB.");
         const data = new FormData();
         data.append("file", file);
         setSaving(true);
@@ -248,7 +252,7 @@ function PhotoCard({ hasPhoto, onSaved }: { hasPhoto: boolean; onSaved: () => vo
                 setSuccess("Photo updated.");
                 onSaved();
             })
-            .catch((err) => setError(apiErrorMessage(err, "Could not upload the photo. Use a JPG, PNG or WebP under 300 KB.")))
+            .catch((err) => setError(apiErrorMessage(err, "Could not upload the photo. Use a JPG, PNG or WebP under 5 MB.")))
             .finally(() => setSaving(false));
     }
 
@@ -257,7 +261,7 @@ function PhotoCard({ hasPhoto, onSaved }: { hasPhoto: boolean; onSaved: () => vo
             <CardTitle icon={<Camera />}>Profile photo</CardTitle>
             <div className="space-y-3">
                 <PhotoPicker file={file} onChange={setFile} label={hasPhoto ? "Choose a new photo" : "Add a profile photo"} />
-                <p className="text-xs text-slate-400">JPG, PNG or WebP, under 300 KB.</p>
+                <p className="text-xs text-slate-400">JPG, PNG or WebP, under 5 MB.</p>
                 <Alert kind="error">{error}</Alert>
                 <Alert kind="success">{success}</Alert>
                 {file && <Button onClick={upload} loading={saving} className="w-full"><Camera /> {hasPhoto ? "Replace photo" : "Upload photo"}</Button>}

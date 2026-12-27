@@ -8,10 +8,13 @@ import {
     AlarmClock, CalendarDays, ChevronDown, FileDown, FileSpreadsheet, Flag, HardHat, History, MapPin, Navigation,
     RefreshCw, Search, SearchX, UserRound, Users,
 } from "lucide-react";
-import { Alert, Avatar, Button, Card, EmptyState, Input, Select, Stars, StatusBadge, Tabs, formatDate, formatDay } from "@/components/ui";
+import { Alert, Avatar, Badge, Button, Card, EmptyState, Input, Select, Stars, StatusBadge, Tabs, formatDate, formatDay } from "@/components/ui";
 import Timeline from "@/components/Timeline";
 import { PriorityBadge } from "@/components/Priority";
 import { toast } from "@/components/feedback";
+import ComplaintChat from "@/components/ComplaintChat";
+import { useRealtime } from "@/lib/realtime";
+import { Sparkles } from "lucide-react";
 
 const STATUSES = ["Pending", "In Progress", "Resolved", "Rejected"];
 const PRIORITY_RANK: Record<string, number> = { Urgent: 0, High: 1, Medium: 2, Low: 3 };
@@ -75,6 +78,16 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
     }, []);
 
     useEffect(load, [load]);
+
+    // Someone else changed a complaint: refresh the list (bunched, so a burst reloads once)
+    const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useRealtime("complaint:updated", () => {
+        if (reloadTimer.current) clearTimeout(reloadTimer.current);
+        reloadTimer.current = setTimeout(() => {
+            load();
+            setHistoryKey((k) => k + 1);
+        }, 800);
+    });
 
     // Jump to the complaint a notification pointed at
     useEffect(() => {
@@ -295,6 +308,26 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                                     )}
                                 </div>
                                 <p className="mt-3 text-sm text-slate-700 whitespace-pre-line line-clamp-3">{c.description}</p>
+                                {(c.category || c.aiSummary || c.escalatedAt) && (
+                                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                                        {c.category && <Badge tone="sky">{c.category}</Badge>}
+                                        {c.aiPriority && c.aiPriority !== c.priority && (
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 font-semibold text-violet-700 ring-1 ring-violet-200" title="The AI's suggestion; your choice stands">
+                                                <Sparkles className="w-3 h-3" /> AI suggests {c.aiPriority}
+                                            </span>
+                                        )}
+                                        {c.escalatedAt && open && (
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-700 ring-1 ring-red-200">
+                                                <AlarmClock className="w-3 h-3" /> Escalated {formatDay(c.escalatedAt)}
+                                            </span>
+                                        )}
+                                        {c.aiSummary && (
+                                            <span className="basis-full inline-flex items-start gap-1.5 text-slate-500">
+                                                <Sparkles className="w-3.5 h-3.5 mt-px text-violet-500 shrink-0" /> {c.aiSummary}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
                                 {img && (
                                     <a href={img} target="_blank" rel="noreferrer" className="sm:hidden mt-3 block">
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -383,13 +416,16 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                                     aria-expanded={!!historyOpen[c.complaintId]}
                                     className="ml-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
                                 >
-                                    <History className="w-4 h-4" /> History
+                                    <History className="w-4 h-4" /> History &amp; messages
                                     <ChevronDown className={`w-4 h-4 transition ${historyOpen[c.complaintId] ? "rotate-180" : ""}`} />
                                 </button>
                             </div>
                             {historyOpen[c.complaintId] && (
-                                <div className="md:col-span-2 rounded-xl bg-surface ring-1 ring-slate-200 p-4 animate-fade-up">
-                                    <Timeline complaintId={c.complaintId} refreshKey={historyKey} />
+                                <div className="md:col-span-2 grid lg:grid-cols-2 gap-3 animate-fade-up">
+                                    <div className="rounded-xl bg-surface ring-1 ring-slate-200 p-4">
+                                        <Timeline complaintId={c.complaintId} refreshKey={historyKey} />
+                                    </div>
+                                    <ComplaintChat complaintId={c.complaintId} closed={c.status === "Rejected"} />
                                 </div>
                             )}
                         </div>

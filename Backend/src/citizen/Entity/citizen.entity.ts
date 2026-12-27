@@ -29,6 +29,10 @@ export class CitizenEntity {
   @Column({ nullable: true })
   nid?: string;
 
+  // Confirmed through the emailed link (or Google sign-in)
+  @Column({ default: false })
+  emailVerified?: boolean;
+
   @CreateDateColumn()
   createdAt?: Date;
 

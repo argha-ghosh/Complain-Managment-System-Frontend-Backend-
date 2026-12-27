@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { LayoutDashboard, LogIn, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 import { clearSession, ROLE_HOME, ROLE_LABEL, ROLE_LOGIN, type Role } from "@/lib/api";
 import { ROLE_PROFILE } from "@/lib/roles";
 import { ThemeToggle } from "@/components/theme";
+import { LanguageSwitch, useT } from "@/components/i18n";
 import NotificationBell from "@/components/NotificationBell";
 import { useHasToken, useSessionRole, useSessionUser } from "@/lib/useSession";
 import Logo from "@/components/Logo";
@@ -29,6 +30,7 @@ const PUBLIC_LINKS: NavLink[] = [
     { href: "/", label: "Home", exact: true },
     { href: "/map", label: "Problem Map" },
     { href: "/track", label: "Track a Complaint" },
+    { href: "/transparency", label: "Transparency" },
     { href: "/About", label: "About" },
 ];
 
@@ -43,6 +45,7 @@ export default function Navbar() {
     const hasToken = useHasToken();
     const hasCookie = useHasTokenCookie();
     const [menuOpen, setMenuOpen] = useState(false);
+    const t = useT();
     const [lastPath, setLastPath] = useState(pathname);
 
     // Close the mobile menu after navigating
@@ -69,64 +72,71 @@ export default function Navbar() {
     }
 
     const linkClass = (link: NavLink) =>
-        `relative px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition ${
-            isActive(pathname, link) ? "text-brand-700 bg-brand-50" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+        `relative px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${
+            isActive(pathname, link)
+                ? "text-slate-900 lg:after:absolute lg:after:inset-x-3 lg:after:-bottom-[13px] lg:after:h-[3px] lg:after:bg-brand-600 max-lg:bg-slate-100 max-lg:rounded-md"
+                : "text-slate-600 hover:text-slate-900"
         }`;
 
     return (
-        <header className="sticky top-0 z-50 bg-surface/80 backdrop-blur-lg border-b border-slate-200/80">
+        <header className="sticky top-0 z-50 bg-surface border-b border-slate-200">
             <nav className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
                 <Logo compact={!!role} />
 
                 {/* Desktop */}
-                <div className="hidden lg:flex items-center gap-1">
+                <div className="hidden lg:flex items-center">
                     {links.map((l) => (
                         <Link key={l.href} href={l.href} className={linkClass(l)} aria-current={isActive(pathname, l) ? "page" : undefined}>
-                            {l.label}
+                            {t(l.label)}
                         </Link>
                     ))}
                 </div>
 
                 <div className="hidden lg:flex items-center gap-2">
+                    <LanguageSwitch />
                     <ThemeToggle />
                     {role && user ? (
                         <>
                             <NotificationBell />
                             <Link
                                 href={ROLE_HOME[role]}
-                                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-brand-700 bg-brand-50 ring-1 ring-brand-200 hover:bg-brand-100 transition whitespace-nowrap"
+                                title={t("My workspace")}
+                                aria-label={t("My workspace")}
+                                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-slate-800 border border-slate-300 hover:border-slate-500 transition-colors whitespace-nowrap"
                             >
-                                <LayoutDashboard className="w-4 h-4" /> My workspace
+                                <LayoutDashboard className="w-4 h-4" /> <span className="hidden xl:inline">{t("My workspace")}</span>
                             </Link>
                             <Link
                                 href={ROLE_PROFILE[role]}
-                                className={`flex items-center gap-2.5 pl-3 pr-2 py-1 border-l border-slate-200 rounded-r-lg transition hover:bg-slate-50 ${pathname === ROLE_PROFILE[role] ? "bg-brand-50/70" : ""}`}
+                                className="flex items-center gap-2.5 pl-2 pr-2 py-1 rounded-md transition-colors hover:bg-slate-100"
                                 title={`My profile · ${user.name || user.email}`}
                                 aria-label="My profile"
                             >
                                 <Avatar name={user.name || user.email} size="w-9 h-9" />
                                 <div className="leading-tight hidden xl:block">
                                     <p className="text-sm font-semibold text-slate-800 max-w-40 truncate">{user.name || user.email}</p>
-                                    <p className="text-xs text-brand-700 font-medium">{ROLE_LABEL[role]}</p>
+                                    <p className="text-xs text-slate-500">{ROLE_LABEL[role]}</p>
                                 </div>
                             </Link>
                             <button
                                 onClick={handleLogout}
-                                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold whitespace-nowrap text-slate-600 hover:text-red-600 hover:bg-red-50 transition"
+                                title={t("Log out")}
+                                aria-label={t("Log out")}
+                                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-semibold whitespace-nowrap text-slate-600 hover:text-red-700 hover:bg-red-50 transition-colors"
                             >
-                                <LogOut className="w-4 h-4" /> Log out
+                                <LogOut className="w-4 h-4" /> <span className="hidden xl:inline">{t("Log out")}</span>
                             </button>
                         </>
                     ) : (
                         <>
-                            <Link href="/register" className="h-9 px-3 inline-flex items-center rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
-                                Sign up
+                            <Link href="/register" className="h-9 px-3 inline-flex items-center rounded-md text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+                                {t("Sign up")}
                             </Link>
                             <Link
                                 href="/login"
-                                className="h-9 px-4 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-b from-brand-500 to-brand-700 shadow-glow hover:from-brand-600 hover:to-brand-800 transition"
+                                className="h-9 px-4 inline-flex items-center rounded-md text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors"
                             >
-                                <LogIn className="w-4 h-4" /> Log in
+                                {t("Log in")}
                             </Link>
                         </>
                     )}
@@ -134,8 +144,7 @@ export default function Navbar() {
 
                 {/* Mobile toggle */}
                 <div className="lg:hidden flex items-center gap-1">
-                <ThemeToggle />
-                {role && user && <NotificationBell />}
+                    {role && user && <NotificationBell />}
                 <button
                     className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
                     onClick={() => setMenuOpen((o) => !o)}
@@ -150,36 +159,40 @@ export default function Navbar() {
 
             {/* Mobile menu */}
             {menuOpen && (
-                <div id="mobile-menu" className="lg:hidden border-t border-slate-200 bg-surface animate-fade-up">
+                <div id="mobile-menu" className="lg:hidden border-t border-slate-200 bg-surface">
                     <div className="px-4 py-4 space-y-1">
                         {role && user && (
                             <Link href={ROLE_PROFILE[role]} className="flex items-center gap-3 px-3 pb-3 mb-2 border-b border-slate-100">
                                 <Avatar name={user.name || user.email} />
                                 <div className="flex-1">
                                     <p className="font-semibold text-slate-800">{user.name || user.email}</p>
-                                    <p className="text-xs text-brand-700 font-medium">{ROLE_LABEL[role]} · My profile</p>
+                                    <p className="text-xs text-slate-500">{ROLE_LABEL[role]} · {t("My profile")}</p>
                                 </div>
                             </Link>
                         )}
                         {role && (
-                            <Link href={ROLE_HOME[role]} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-brand-700 bg-brand-50">
-                                <LayoutDashboard className="w-4 h-4" /> My workspace
+                            <Link href={ROLE_HOME[role]} className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold text-brand-700">
+                                <LayoutDashboard className="w-4 h-4" /> {t("My workspace")}
                             </Link>
                         )}
                         {links.map((l) => (
                             <Link key={l.href} href={l.href} className={`block ${linkClass(l)}`}>
-                                {l.label}
+                                {t(l.label)}
                             </Link>
                         ))}
+                        <div className="flex items-center gap-1 pt-3 mt-2 border-t border-slate-100">
+                            <LanguageSwitch />
+                            <ThemeToggle />
+                        </div>
                         <div className="pt-3 mt-2 border-t border-slate-100">
                             {role ? (
-                                <button onClick={handleLogout} className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50">
-                                    Log out
+                                <button onClick={handleLogout} className="w-full text-left px-3 py-2 rounded-md text-sm font-semibold text-red-700 hover:bg-red-50">
+                                    {t("Log out")}
                                 </button>
                             ) : (
                                 <div className="grid grid-cols-2 gap-2">
-                                    <Link href="/register" className="text-center px-3 py-2 rounded-lg text-sm font-semibold ring-1 ring-slate-300 text-slate-700">Sign up</Link>
-                                    <Link href="/login" className="text-center px-3 py-2 rounded-lg text-sm font-semibold text-white bg-brand-600">Log in</Link>
+                                    <Link href="/register" className="text-center px-3 py-2.5 rounded-md text-sm font-semibold border border-slate-300 text-slate-800">{t("Sign up")}</Link>
+                                    <Link href="/login" className="text-center px-3 py-2.5 rounded-md text-sm font-semibold text-white bg-brand-600">{t("Log in")}</Link>
                                 </div>
                             )}
                         </div>

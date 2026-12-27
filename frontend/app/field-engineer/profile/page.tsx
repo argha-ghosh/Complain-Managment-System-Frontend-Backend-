@@ -7,6 +7,7 @@ import { useSessionUser } from "@/lib/useSession";
 import type { Engineer } from "@/lib/types";
 import { DetailList, DetailRow, ProfileHero } from "@/components/profileKit";
 import { Alert, ButtonLink, Card, CardTitle, EmptyState, PageShell, StatCard, formatDay } from "@/components/ui";
+import AccountPanel from "@/components/AccountPanel";
 
 // GET /field-engineer/:id — the engineer's own record with their assignments
 export default function EngineerProfilePage() {
@@ -63,15 +64,18 @@ export default function EngineerProfilePage() {
                         <EmptyState icon={<ClipboardList />}>No jobs assigned yet.</EmptyState>
                     ) : (
                         <>
-                            <p className="text-4xl font-extrabold text-slate-900">{Math.round((resolved / jobs.length) * 100)}%</p>
+                            <p className="text-4xl font-bold text-slate-900">{Math.round((resolved / jobs.length) * 100)}%</p>
                             <p className="text-sm text-slate-500">of your jobs are resolved</p>
                             <div className="mt-4 h-2.5 rounded-full bg-slate-100 overflow-hidden" role="img" aria-label={`${resolved} of ${jobs.length} jobs resolved`}>
-                                <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-600" style={{ width: `${(resolved / jobs.length) * 100}%` }} />
+                                <div className="h-full rounded-full bg-brand-600" style={{ width: `${(resolved / jobs.length) * 100}%` }} />
                             </div>
                             {count("Rejected") > 0 && <p className="mt-3 text-sm text-slate-500">{count("Rejected")} rejected</p>}
                         </>
                     )}
                 </Card>
+            </div>
+            <div className="mt-6">
+                <AccountPanel />
             </div>
         </PageShell>
     );

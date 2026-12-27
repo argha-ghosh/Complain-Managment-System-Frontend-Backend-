@@ -11,6 +11,7 @@ import { useSessionUser } from "@/lib/useSession";
 import { LogoMark } from "@/components/Logo";
 import { Avatar } from "@/components/ui";
 import { ThemeToggle } from "@/components/theme";
+import { LanguageSwitch, useT } from "@/components/i18n";
 import NotificationBell from "@/components/NotificationBell";
 
 /**
@@ -40,6 +41,7 @@ function toggleCollapsed() {
 }
 
 function Workspace({ role, children }: { role: Role; children: ReactNode }) {
+    const t = useT();
     const pathname = usePathname();
     const user = useSessionUser();
     const [drawer, setDrawer] = useState(false);
@@ -71,7 +73,7 @@ function Workspace({ role, children }: { role: Role; children: ReactNode }) {
                 <SidebarBody role={role} pathname={pathname} user={user} onLogout={logout} />
                 <button
                     onClick={toggleCollapsed}
-                    className="absolute top-[4.6rem] -right-3 w-6 h-6 rounded-full bg-surface ring-1 ring-slate-200 shadow-soft flex items-center justify-center text-slate-500 hover:text-brand-700 transition"
+                    className="absolute top-[4.6rem] -right-3 w-6 h-6 rounded-full bg-surface border border-slate-300 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:border-slate-500 transition-colors"
                     aria-label="Collapse or expand the sidebar"
                     title="Collapse / expand"
                 >
@@ -82,7 +84,7 @@ function Workspace({ role, children }: { role: Role; children: ReactNode }) {
             {/* Mobile drawer */}
             {drawer && (
                 <div className="lg:hidden fixed inset-0 z-[60]">
-                    <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm animate-fade-in" onClick={() => setDrawer(false)} aria-hidden />
+                    <div className="absolute inset-0 bg-slate-950/40 animate-fade-in" onClick={() => setDrawer(false)} aria-hidden />
                     <aside className="relative h-full w-72 max-w-[85vw] bg-surface shadow-lift flex flex-col animate-slide-in" aria-label="Menu">
                         <button onClick={() => setDrawer(false)} className="absolute top-4 right-3 w-9 h-9 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100" aria-label="Close menu">
                             <X className="w-5 h-5" />
@@ -92,30 +94,34 @@ function Workspace({ role, children }: { role: Role; children: ReactNode }) {
                 </div>
             )}
 
-            <div className="flex-1 min-w-0 flex flex-col lg:pl-64 lg:collapsed:pl-[4.75rem] transition-[padding] duration-300">
+            <div className="flex-1 min-w-0 flex flex-col lg:pl-64 lg:collapsed:pl-[4.75rem] print:!pl-0 transition-[padding] duration-300">
                 {/* Top bar */}
-                <header className="sticky top-0 z-30 h-16 bg-surface/80 backdrop-blur-lg border-b border-slate-200/80">
+                <header className="sticky top-0 z-30 h-16 bg-surface border-b border-slate-200">
                     <div className="h-full px-4 sm:px-6 flex items-center gap-3">
                         <button onClick={() => setDrawer(true)} className="lg:hidden -ml-1 w-10 h-10 inline-flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100" aria-label="Open menu">
                             <Menu className="w-5 h-5" />
                         </button>
                         <div className="min-w-0 flex-1">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">{ROLE_LABEL[role]}</p>
-                            <p className="font-bold text-slate-900 truncate leading-tight">{current?.label ?? (pathname === ROLE_PROFILE[role] ? "My profile" : "Workspace")}</p>
+                            <p className="text-xs text-slate-500">{t(ROLE_LABEL[role])}</p>
+                            <p className="font-semibold text-slate-900 truncate leading-tight">{t(current?.label ?? (pathname === ROLE_PROFILE[role] ? "My profile" : "Workspace"))}</p>
                         </div>
-                        <ThemeToggle />
+                        {/* On phones these two live in the menu drawer instead */}
+                        <div className="hidden sm:flex items-center">
+                            <LanguageSwitch />
+                            <ThemeToggle />
+                        </div>
                         <NotificationBell />
-                        <Link href={ROLE_PROFILE[role]} className="ml-1 rounded-full transition hover:ring-4 hover:ring-brand-100" aria-label="My profile" title="My profile">
+                        <Link href={ROLE_PROFILE[role]} className="ml-1 rounded-full transition hover:ring-2 hover:ring-slate-300" aria-label={t("My profile")} title={t("My profile")}>
                             {user ? <Avatar name={user.name || user.email} size="w-9 h-9" /> : <span className="block w-9 h-9 rounded-full skeleton" />}
                         </Link>
                     </div>
                 </header>
                 <main id="main" className="flex-1">{children}</main>
-                <footer className="px-6 py-5 text-xs text-slate-400 border-t border-slate-200/70 flex flex-wrap justify-between gap-2">
+                <footer className="px-6 py-5 text-xs text-slate-500 border-t border-slate-200 flex flex-wrap justify-between gap-2">
                     <span>© {new Date().getFullYear()} Dhaka Road &amp; Drainage Issue Reporting System</span>
                     <span className="flex gap-4">
-                        <Link href="/" className="hover:text-slate-700">Public site</Link>
-                        <Link href="/About" className="hover:text-slate-700">About</Link>
+                        <Link href="/" className="hover:text-slate-700">{t("Public site")}</Link>
+                        <Link href="/About" className="hover:text-slate-700">{t("About")}</Link>
                     </span>
                 </footer>
             </div>
@@ -130,6 +136,7 @@ function SidebarBody({ role, pathname, user, onLogout, mobile = false }: {
     onLogout: () => void;
     mobile?: boolean;
 }) {
+    const t = useT();
     // On desktop the labels hide when collapsed; the drawer always shows them
     const hideable = mobile ? "" : "collapsed:hidden";
     const item = (l: NavLink) => {
@@ -139,15 +146,15 @@ function SidebarBody({ role, pathname, user, onLogout, mobile = false }: {
             <li key={l.href}>
                 <Link
                     href={l.href}
-                    title={l.label}
+                    title={t(l.label)}
                     aria-current={active ? "page" : undefined}
-                    className={`group relative flex items-center gap-3 h-10 px-3 rounded-xl text-sm font-semibold transition ${
+                    className={`group relative flex items-center gap-3 h-10 px-3 rounded-md text-sm transition-colors ${
                         mobile ? "" : "collapsed:justify-center collapsed:px-0"
-                    } ${active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
+                    } ${active ? "bg-slate-100 text-slate-900 font-semibold" : "text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900"}`}
                 >
-                    {active && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-500" aria-hidden />}
-                    <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? "text-brand-600" : "text-slate-400 group-hover:text-slate-600"}`} />
-                    <span className={`truncate ${hideable}`}>{l.label}</span>
+                    {active && <span className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r bg-brand-600" aria-hidden />}
+                    <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? "text-brand-700" : "text-slate-400 group-hover:text-slate-600"}`} />
+                    <span className={`truncate ${hideable}`}>{t(l.label)}</span>
                 </Link>
             </li>
         );
@@ -158,15 +165,15 @@ function SidebarBody({ role, pathname, user, onLogout, mobile = false }: {
             <Link href="/" className={`h-16 shrink-0 flex items-center gap-3 px-5 border-b border-slate-100 ${mobile ? "" : "collapsed:px-0 collapsed:justify-center"}`} aria-label="Dhaka Road & Drainage — home">
                 <LogoMark className="w-9 h-9 shrink-0" />
                 <span className={`leading-tight whitespace-nowrap ${hideable}`}>
-                    <span className="block font-extrabold tracking-tight text-slate-900">Road <span className="text-brand-500">&amp;</span> Drainage</span>
-                    <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500">Dhaka · Workspace</span>
+                    <span className="block font-bold tracking-tight text-slate-900">Road &amp; Drainage</span>
+                    <span className="block text-xs text-slate-500">Dhaka</span>
                 </span>
             </Link>
 
             <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Main">
                 {ROLE_NAV[role].map((g, i) => (
                     <div key={i}>
-                        {g.title && <p className={`px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 ${hideable}`}>{g.title}</p>}
+                        {g.title && <p className={`px-3 mb-1 text-xs font-semibold text-slate-500 ${hideable}`}>{t(g.title)}</p>}
                         {g.title && !mobile && <div className="hidden collapsed:block mx-3 mb-2 border-t border-slate-200" aria-hidden />}
                         <ul className="space-y-0.5">{g.links.map(item)}</ul>
                     </div>
@@ -174,24 +181,30 @@ function SidebarBody({ role, pathname, user, onLogout, mobile = false }: {
             </nav>
 
             <div className="border-t border-slate-100 p-3 space-y-1">
+                {mobile && (
+                    <div className="flex items-center gap-1 pb-2 mb-1 border-b border-slate-100">
+                        <LanguageSwitch />
+                        <ThemeToggle />
+                    </div>
+                )}
                 <Link
                     href={ROLE_PROFILE[role]}
-                    title="My profile"
-                    className={`flex items-center gap-3 rounded-xl p-2 transition hover:bg-slate-100 ${pathname === ROLE_PROFILE[role] ? "bg-brand-50" : ""} ${mobile ? "" : "collapsed:justify-center"}`}
+                    title={t("My profile")}
+                    className={`flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-slate-100 ${pathname === ROLE_PROFILE[role] ? "bg-slate-100" : ""} ${mobile ? "" : "collapsed:justify-center"}`}
                 >
                     {user ? <Avatar name={user.name || user.email} size="w-9 h-9" /> : <UserRound className="w-9 h-9 p-2 rounded-full bg-slate-100 text-slate-400" />}
                     <span className={`min-w-0 leading-tight ${hideable}`}>
-                        <span className="block text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || "My profile"}</span>
-                        <span className="block text-xs text-brand-700 font-medium">{ROLE_LABEL[role]}</span>
+                        <span className="block text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || t("My profile")}</span>
+                        <span className="block text-xs text-slate-500">{t(ROLE_LABEL[role])}</span>
                     </span>
                 </Link>
                 <button
                     onClick={onLogout}
-                    title="Log out"
-                    className={`w-full flex items-center gap-3 h-10 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:text-red-600 hover:bg-red-50 transition ${mobile ? "" : "collapsed:justify-center collapsed:px-0"}`}
+                    title={t("Log out")}
+                    className={`w-full flex items-center gap-3 h-10 px-3 rounded-md text-sm font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 transition-colors ${mobile ? "" : "collapsed:justify-center collapsed:px-0"}`}
                 >
                     <LogOut className="w-[18px] h-[18px] shrink-0" />
-                    <span className={hideable}>Log out</span>
+                    <span className={hideable}>{t("Log out")}</span>
                 </button>
             </div>
         </>

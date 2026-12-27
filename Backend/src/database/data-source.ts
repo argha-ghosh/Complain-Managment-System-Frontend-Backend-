@@ -21,6 +21,10 @@ import { ComplaintEventEntity } from '../activity/complaint-event.entity';
 
 // The TypeORM CLI runs this file directly, so it loads .env itself
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+import { ComplaintMessageEntity } from '../activity/complaint-message.entity';
+import { AccountSettingsEntity } from '../account/account-settings.entity';
+import { AuthTokenEntity } from '../account/auth-token.entity';
+import { AuditLogEntity } from '../account/audit-log.entity';
 
 export const ENTITIES = [
   ZOfficerEntity,
@@ -39,6 +43,10 @@ export const ENTITIES = [
   EngineerCommentEntity,
   NotificationEntity,
   ComplaintEventEntity,
+  ComplaintMessageEntity,
+  AccountSettingsEntity,
+  AuthTokenEntity,
+  AuditLogEntity,
 ];
 
 const isProduction = process.env.NODE_ENV === 'production';

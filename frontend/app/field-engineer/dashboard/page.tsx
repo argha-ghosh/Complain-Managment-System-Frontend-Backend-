@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRealtime } from "@/lib/realtime";
 import { ArrowRight, Camera, CheckCircle2, ClipboardList, HardHat, MapPin, MessageSquare, Pin, Wrench } from "lucide-react";
 import api, { apiErrorMessage, uploadUrl } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
@@ -17,12 +18,16 @@ export default function FieldEngineerDashboard() {
     const [error, setError] = useState("");
     const [filter, setFilter] = useState("Open");
 
-    useEffect(() => {
-        if (!me?.id) return;
-        api.get<Assignment[]>(`/field-engineer/${me.id}/complaints`)
+    const myId = me?.id;
+    const load = useCallback(() => {
+        if (!myId) return;
+        api.get<Assignment[]>(`/field-engineer/${myId}/complaints`)
             .then((res) => setAssignments(res.data))
             .catch((err) => setError(apiErrorMessage(err, "Could not load your assignments.")));
-    }, [me?.id]);
+    }, [myId]);
+    useEffect(load, [load]);
+    // Changes made by officers or engineers appear without a refresh
+    useRealtime("complaint:updated", load);
 
     const matches = (a: Assignment, f: string) => (f === "All" ? true : f === "Open" ? a.status !== "Resolved" : a.status === f);
     const count = (f: string) => assignments?.filter((a) => matches(a, f)).length ?? 0;
@@ -75,7 +80,7 @@ export default function FieldEngineerDashboard() {
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={img} alt="" className="h-36 w-full object-cover" />
                                 ) : (
-                                    <div className="h-2 bg-gradient-to-r from-brand-500 to-amber-400" />
+                                    <div className="h-1 bg-slate-200" />
                                 )}
                                 <div className="flex flex-1 flex-col p-5">
                                     <div className="flex items-start justify-between gap-3">

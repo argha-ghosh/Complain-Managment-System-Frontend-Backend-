@@ -1,170 +1,178 @@
 import Link from "next/link";
-import {
-    ArrowRight,
-    Camera,
-    CheckCircle2,
-    ClipboardList,
-    HardHat,
-    MapPin,
-    Search,
-    ShieldCheck,
-    Star,
-    Wrench,
-} from "lucide-react";
-import { IconTile } from "@/components/ui";
+import { ArrowRight, Camera, Clock, MapPin, Users } from "lucide-react";
 import { getPublicStats } from "@/lib/publicStats";
+import { getT } from "@/lib/i18n.server";
+
+const REPORTABLE = [
+    "Potholes and broken road surface",
+    "Waterlogging that doesn't drain",
+    "Blocked or overflowing drains",
+    "Open or broken manhole covers",
+    "Damaged footpaths and kerbs",
+    "Collapsed culverts and road edges",
+];
 
 const STEPS = [
-    { Icon: Camera, title: "Report it", text: "Pick your city corporation, zone and ward, describe the problem and add a photo." },
-    { Icon: ShieldCheck, title: "An officer reviews it", text: "The zone officer checks your report and assigns a field engineer to the job." },
-    { Icon: Wrench, title: "An engineer fixes it", text: "The engineer posts notes and photos from the site as the repair moves along." },
-    { Icon: Star, title: "You rate the fix", text: "When the job is marked resolved, you're told — and you can rate the repair." },
+    { title: "You report it", text: "Choose the city corporation, zone and ward, say what's wrong and add a photo. You get a complaint number straight away." },
+    { title: "An officer reviews it", text: "The zone officer for that area checks the report, sets how urgent it is and gives it to a field engineer." },
+    { title: "An engineer fixes it", text: "The engineer posts notes and photos from the site, so you can see the work moving." },
+    { title: "You rate the repair", text: "When it's marked fixed you're told, and you can say whether the job was done well." },
+];
+
+const TIPS = [
+    { Icon: Camera, title: "Take a clear photo", text: "In daylight if you can, with something in the frame that shows the size, like a shoe or a rickshaw wheel." },
+    { Icon: MapPin, title: "Say exactly where", text: "Name the road and the nearest landmark: a mosque, school, market or bus stop. Pin it on the map too." },
+    { Icon: Users, title: "Check if it's already reported", text: "Look at the problem map first. If a neighbour beat you to it, press \"Me too\" so it moves up the list." },
+    { Icon: Clock, title: "Keep your number", text: "Your complaint number lets anyone check progress on the Track page, no sign-in needed." },
 ];
 
 export default async function Home() {
-    const stats = await getPublicStats();
+    const [stats, t] = await Promise.all([getPublicStats(), getT()]);
     const resolvedRate = stats && stats.total > 0 ? Math.round((stats.resolved / stats.total) * 100) : null;
+
+    const numbers = [
+        { label: "Problems reported", value: stats?.total ?? "—" },
+        { label: "Fixed so far", value: stats ? stats.resolved : "—" },
+        { label: "Being worked on", value: stats ? stats.pending + stats.inProgress : "—" },
+        stats?.averageRating
+            ? { label: "Average repair rating", value: `${stats.averageRating} / 5` }
+            : { label: "Wards with reports", value: stats?.areas ?? "—" },
+    ];
 
     return (
         <>
-            {/* ── Hero ── */}
-            <section className="relative isolate overflow-hidden">
-                <div aria-hidden className="absolute inset-0 -z-10 bg-mesh" />
-                <div aria-hidden className="absolute inset-0 -z-10 bg-grid [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
-
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-[1.1fr_0.9fr] gap-14 items-center">
-                    <div className="animate-fade-up">
-                        <span className="inline-flex items-center gap-2 rounded-full bg-surface/80 px-3 py-1 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 shadow-sm">
-                            <span className="w-2 h-2 rounded-full bg-brand-500 animate-pulse" />
-                            Dhaka North &amp; South City Corporations
-                        </span>
-                        <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.05]">
-                            Broken road? Blocked drain?
-                            <span className="block text-gradient pb-1">Report it. Track it. Get it fixed.</span>
+            {/* ── Hero: the two things people come here to do ── */}
+            <section className="border-b border-slate-200 bg-surface">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20 grid lg:grid-cols-[1.25fr_1fr] gap-12 lg:gap-16">
+                    <div>
+                        <span className="road-mark" aria-hidden />
+                        <p className="mt-4 text-sm font-semibold text-brand-700">{t("Dhaka North & South City Corporations")}</p>
+                        <h1 className="mt-2 font-display text-4xl sm:text-5xl font-bold leading-[1.1]">
+                            {t("Report a broken road or blocked drain in Dhaka.")}
                         </h1>
-                        <p className="mt-6 text-lg text-slate-600 max-w-xl leading-relaxed">
-                            One place for Dhaka&apos;s residents to report road damage and drainage problems — and to follow
-                            every repair from the first photo to the final fix.
+                        <p className="mt-5 text-lg text-slate-600 max-w-xl leading-relaxed">
+                            {t("Your report goes straight to the zone officer for your area. You can follow the repair step by step, and so can your neighbours.")}
                         </p>
-                        <div className="mt-9 flex flex-wrap gap-3">
+                        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
                             <Link
-                                href="/register"
-                                className="group inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-white bg-gradient-to-b from-brand-500 to-brand-700 shadow-glow hover:from-brand-600 hover:to-brand-800 transition"
+                                href="/citizen/complaints/new"
+                                className="inline-flex items-center gap-2 h-12 px-6 rounded-md font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors"
                             >
-                                Report a problem
-                                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                                {t("Report a problem")} <ArrowRight className="w-4 h-4" />
                             </Link>
-                            <Link
-                                href="/track"
-                                className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-slate-800 bg-surface ring-1 ring-slate-300 shadow-sm hover:ring-slate-400 hover:bg-slate-50 transition"
-                            >
-                                <Search className="w-4 h-4" /> Track a complaint
+                            <Link href="/map" className="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-800">
+                                {t("See problems near you")}
                             </Link>
                         </div>
-                        <ul className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-500">
-                            {["Free for every resident", "Photo evidence", "Live status updates"].map((t) => (
-                                <li key={t} className="flex items-center gap-1.5">
-                                    <CheckCircle2 className="w-4 h-4 text-brand-600" /> {t}
+                        <p className="mt-4 text-sm text-slate-500">
+                            {t("Free. You'll be asked to sign in or create an account first.")}
+                        </p>
+                    </div>
+
+                    {/* Track box: works without signing in */}
+                    <div className="self-start rounded-lg border border-slate-200 bg-slate-50 p-6">
+                        <h2 className="text-lg font-bold">{t("Already reported something?")}</h2>
+                        <p className="mt-1 text-sm text-slate-600">{t("Enter your complaint number to see where it's up to.")}</p>
+                        <form action="/track" method="get" className="mt-4 flex gap-2">
+                            <label htmlFor="home-track" className="sr-only">{t("Complaint number")}</label>
+                            <input
+                                id="home-track"
+                                name="id"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                required
+                                placeholder={t("e.g. 1042")}
+                                className="min-w-0 flex-1 h-11 rounded-md border border-slate-300 bg-surface px-3.5 text-[15px] focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+                            />
+                            <button type="submit" className="h-11 px-5 rounded-md font-semibold text-slate-900 bg-surface border border-slate-300 hover:border-slate-500 transition-colors">
+                                {t("Track")}
+                            </button>
+                        </form>
+
+                        <h3 className="mt-7 text-sm font-semibold text-slate-900">{t("What you can report here")}</h3>
+                        <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+                            {REPORTABLE.map((item) => (
+                                <li key={item} className="flex gap-2.5">
+                                    <span className="mt-[7px] w-1.5 h-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden />
+                                    {t(item)}
                                 </li>
                             ))}
                         </ul>
-                    </div>
-
-                    {/* Illustrative status card */}
-                    <div className="relative hidden md:block" aria-hidden>
-                        <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-brand-200/60 to-amber-100/60 blur-2xl" />
-                        <div className="relative animate-float rounded-3xl bg-surface/90 backdrop-blur ring-1 ring-slate-200 shadow-lift p-6">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-slate-400">Complaint #1042</span>
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 px-2.5 py-1 text-xs font-semibold">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" /> In Progress
-                                </span>
-                            </div>
-                            <p className="mt-3 text-lg font-bold text-slate-900">Waterlogging after every rain</p>
-                            <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-                                <MapPin className="w-4 h-4" /> Dhaka North · Zone-3 · Ward-17
-                            </p>
-                            <div className="mt-5 h-36 rounded-2xl bg-gradient-to-br from-sky-100 via-brand-50 to-slate-100 ring-1 ring-slate-200 flex items-center justify-center">
-                                <Camera className="w-10 h-10 text-slate-300" />
-                            </div>
-                            <div className="mt-5 grid grid-cols-3 gap-2 text-[11px] font-semibold">
-                                <div><div className="h-1.5 rounded-full bg-brand-500" /><p className="mt-1.5 text-brand-700">Reported</p></div>
-                                <div><div className="h-1.5 rounded-full bg-brand-500" /><p className="mt-1.5 text-brand-700">Assigned</p></div>
-                                <div><div className="h-1.5 rounded-full bg-slate-200" /><p className="mt-1.5 text-slate-400">Resolved</p></div>
-                            </div>
-                            <div className="mt-5 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-                                <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center">
-                                    <HardHat className="w-5 h-5" />
-                                </div>
-                                <div className="text-sm">
-                                    <p className="font-semibold text-slate-800">Field engineer on site</p>
-                                    <p className="text-slate-500">&ldquo;Clearing the drain inlet today.&rdquo;</p>
-                                </div>
-                            </div>
-                        </div>
+                        <p className="mt-4 text-xs text-slate-500">
+                            {t("Garbage, streetlights and water supply are handled by other departments.")}
+                        </p>
                     </div>
                 </div>
             </section>
 
             {/* ── Live numbers ── */}
-            <section className="relative -mt-10 px-4 sm:px-6">
-                <div className="max-w-5xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl bg-slate-200 ring-1 ring-slate-200 shadow-lift">
-                    {[
-                        { label: "Problems reported", value: stats?.total ?? "—" },
-                        { label: "Fixed so far", value: stats ? stats.resolved : "—" },
-                        { label: "Being repaired", value: stats ? stats.pending + stats.inProgress : "—" },
-                        { label: stats?.averageRating ? "Average repair rating" : "Wards covered", value: stats?.averageRating ? `${stats.averageRating} / 5` : stats?.areas ?? "—" },
-                    ].map((s) => (
-                        <div key={s.label} className="bg-surface px-6 py-6 text-center">
-                            <p className="text-3xl font-extrabold text-slate-900 tabular-nums">{s.value}</p>
-                            <p className="mt-1 text-sm text-slate-500">{s.label}</p>
+            <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-slate-900">{t("Across Dhaka so far")}</h2>
+                    <Link href="/transparency" className="text-sm font-semibold text-brand-700 hover:underline underline-offset-2">
+                        {t("See the full numbers by zone")} →
+                    </Link>
+                </div>
+                <dl className="mt-4 grid grid-cols-2 lg:grid-cols-4 border-y border-slate-200 divide-slate-200 max-lg:[&>div:nth-child(odd)]:border-r lg:divide-x max-lg:[&>div:nth-child(-n+2)]:border-b">
+                    {numbers.map((s) => (
+                        <div key={s.label} className="py-5 px-1 lg:px-6 lg:first:pl-0">
+                            <dt className="text-sm text-slate-600">{t(s.label)}</dt>
+                            <dd className="mt-1 text-3xl font-bold text-slate-900 tabular-nums">{s.value}</dd>
                         </div>
                     ))}
-                </div>
+                </dl>
                 {resolvedRate !== null && (
-                    <p className="mt-4 text-center text-sm text-slate-500">
-                        <span className="font-semibold text-brand-700">{resolvedRate}%</span> of reported problems have been resolved.
+                    <p className="mt-3 text-sm text-slate-600">
+                        <span className="font-semibold text-slate-900">{resolvedRate}%</span> {t("of reported problems have been resolved.")}
                     </p>
                 )}
             </section>
 
             {/* ── How it works ── */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 py-24">
-                <div className="max-w-2xl">
-                    <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-700">How it works</p>
-                    <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold">From your photo to a finished repair</h2>
-                    <p className="mt-4 text-slate-600">Everyone involved sees the same complaint, so nothing gets lost between offices.</p>
-                </div>
-                <ol className="mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {STEPS.map(({ Icon, title, text }, i) => (
-                        <li key={title} className="relative rounded-2xl bg-surface ring-1 ring-slate-200 shadow-soft p-6">
-                            <span className="absolute top-5 right-6 text-5xl font-extrabold text-slate-100 select-none">{i + 1}</span>
-                            <IconTile>
-                                <Icon />
-                            </IconTile>
-                            <h3 className="relative mt-5 font-bold text-lg">{title}</h3>
-                            <p className="relative mt-2 text-sm text-slate-600 leading-relaxed">{text}</p>
+            <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
+                <h2 className="font-display text-3xl font-bold">{t("What happens after you report")}</h2>
+                <p className="mt-2 text-slate-600 max-w-2xl">{t("Everyone involved sees the same complaint, so nothing gets lost between offices.")}</p>
+                <ol className="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8">
+                    {STEPS.map(({ title, text }, i) => (
+                        <li key={title} className="border-t-2 border-slate-900 pt-4">
+                            <p className="font-display text-2xl font-bold text-brand-700">{i + 1}</p>
+                            <h3 className="mt-1 font-bold">{t(title)}</h3>
+                            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{t(text)}</p>
                         </li>
                     ))}
                 </ol>
             </section>
 
-            {/* ── Call to action ── */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6">
-                <div className="relative isolate overflow-hidden rounded-3xl bg-brand-950 px-8 py-14 sm:px-14 text-center">
-                    <div aria-hidden className="absolute inset-0 -z-10 bg-grid-light [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
-                    <div aria-hidden className="absolute -top-24 left-1/2 -translate-x-1/2 -z-10 w-[40rem] h-72 rounded-full bg-brand-500/40 blur-3xl" />
-                    <ClipboardList className="mx-auto w-10 h-10 text-brand-300" />
-                    <h2 className="mt-5 text-3xl sm:text-4xl font-extrabold !text-white">Seen a problem on your street?</h2>
-                    <p className="mt-4 text-brand-100/80 max-w-xl mx-auto">
-                        Reporting takes a couple of minutes. You&apos;ll get a complaint number straight away.
-                    </p>
-                    <div className="mt-8 flex flex-wrap justify-center gap-3">
-                        <Link href="/register" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-brand-950 bg-surface hover:bg-brand-50 transition">
-                            Create a free account <ArrowRight className="w-4 h-4" />
+            {/* ── Practical tips ── */}
+            <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
+                <h2 className="font-display text-3xl font-bold">{t("Get it fixed faster")}</h2>
+                <p className="mt-2 text-slate-600 max-w-2xl">{t("Officers deal with a lot of reports. These four things make yours easy to act on.")}</p>
+                <div className="mt-8 grid sm:grid-cols-2 gap-x-10 gap-y-7">
+                    {TIPS.map(({ Icon, title, text }) => (
+                        <div key={title} className="flex gap-4">
+                            <Icon className="w-5 h-5 mt-0.5 shrink-0 text-brand-700" aria-hidden />
+                            <div>
+                                <h3 className="font-bold">{t(title)}</h3>
+                                <p className="mt-1 text-sm text-slate-600 leading-relaxed">{t(text)}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            {/* ── Closing prompt ── */}
+            <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
+                <div className="flex flex-wrap items-center justify-between gap-6 rounded-lg border border-slate-200 bg-surface px-6 py-7 sm:px-8">
+                    <div>
+                        <h2 className="text-xl font-bold">{t("Seen a problem on your street?")}</h2>
+                        <p className="mt-1 text-slate-600">{t("It takes about two minutes. You don't need to know which office is responsible.")}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                        <Link href="/citizen/complaints/new" className="inline-flex items-center h-11 px-5 rounded-md font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors">
+                            {t("Report a problem")}
                         </Link>
-                        <Link href="/login" className="inline-flex items-center gap-2 h-12 px-6 rounded-xl font-semibold text-white ring-1 ring-white/30 hover:bg-white/10 transition">
-                            Sign in
+                        <Link href="/register" className="inline-flex items-center h-11 px-5 rounded-md font-semibold text-slate-800 border border-slate-300 hover:border-slate-500 transition-colors">
+                            {t("Create an account")}
                         </Link>
                     </div>
                 </div>

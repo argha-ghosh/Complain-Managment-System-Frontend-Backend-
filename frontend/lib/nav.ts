@@ -2,7 +2,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
     BarChart3, ClipboardList, FileText, HardHat, LayoutDashboard, Mail, Map, MapPinned,
-    PlusCircle, Search, ShieldCheck, Users, Wrench,
+    PlusCircle, Scale, ScrollText, Search, ShieldCheck, Users, Wrench,
 } from "lucide-react";
 import type { Role } from "./roles";
 
@@ -20,7 +20,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
                 { href: "/citizen/complaints/new", label: "Report a problem", icon: PlusCircle },
             ],
         },
-        { title: "Explore", links: [MAP, { href: "/track", label: "Track a report", icon: Search }] },
+        { title: "Explore", links: [MAP, { href: "/track", label: "Track a report", icon: Search }, { href: "/transparency", label: "Transparency", icon: Scale }] },
     ],
     zone_officer: [
         {
@@ -60,7 +60,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
                 { href: "/admin/admins", label: "Admins", icon: ShieldCheck, also: /^\/admin\/admins\// },
             ],
         },
-        { title: "Tools", links: [{ href: "/admin/mail", label: "Mail", icon: Mail }, MAP] },
+        { title: "Tools", links: [{ href: "/admin/mail", label: "Mail", icon: Mail }, { href: "/admin/audit", label: "Audit log", icon: ScrollText }, MAP] },
     ],
 };
 

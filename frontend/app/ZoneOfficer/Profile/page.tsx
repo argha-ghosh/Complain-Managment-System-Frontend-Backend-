@@ -9,6 +9,7 @@ import type { OfficerProfile, ZoneOfficer } from "@/lib/types";
 import PhotoPicker from "@/components/PhotoPicker";
 import { DetailList, DetailRow, ProfileHero, useAuthedImage } from "@/components/profileKit";
 import { Alert, Button, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageShell, formatDay } from "@/components/ui";
+import AccountPanel from "@/components/AccountPanel";
 
 type ProfileForm = { department: string; experienceYears: string; joinDate: string };
 
@@ -62,6 +63,9 @@ export default function OfficerProfilePage() {
                     <ProfileCard profile={profile} onSaved={setProfile} />
                 </div>
                 <NidCard />
+            </div>
+            <div className="mt-6">
+                <AccountPanel />
             </div>
         </PageShell>
     );

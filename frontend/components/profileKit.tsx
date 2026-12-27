@@ -4,17 +4,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import api from "@/lib/api";
 import { Avatar, Badge, Card } from "@/components/ui";
 
-/** Gradient banner + avatar + name, used at the top of every profile page. */
+/** Avatar, name and role, used at the top of every profile page. */
 export function ProfileHero({ name, role, photo, meta, action, children }: { name: string; role: string; photo?: string | null; meta?: ReactNode; action?: ReactNode; children?: ReactNode }) {
     return (
         <Card className="!p-0 overflow-hidden">
-            <div className="h-24 sm:h-28 bg-gradient-to-r from-brand-600 via-brand-500 to-amber-400" />
-            <div className="px-6 sm:px-8 pb-7">
-                <div className="flex flex-wrap items-end justify-between gap-4 -mt-10">
-                    <Avatar name={name} src={photo} size="w-20 h-20 text-2xl ring-4" />
+            <div className="px-6 sm:px-8 py-7">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <Avatar name={name} src={photo} size="w-16 h-16 text-xl" />
                     {action}
                 </div>
-                <h1 className="mt-4 text-2xl font-extrabold text-slate-900">{name}</h1>
+                <h1 className="mt-4 font-display text-3xl font-bold text-slate-900">{name}</h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-500">
                     <Badge tone="brand">{role}</Badge>
                     {meta}

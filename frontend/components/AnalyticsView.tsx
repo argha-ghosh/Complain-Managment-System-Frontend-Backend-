@@ -7,8 +7,14 @@ import api, { apiErrorMessage } from "@/lib/api";
 import type { Analytics } from "@/lib/types";
 import { downloadCsv } from "@/lib/export";
 import { BarList, ColumnChart, Legend, SegmentedBar, type Series } from "@/components/charts";
-import { Alert, Button, Card, CardTitle, Skeleton, StatCard, StatusBadge, Stars } from "@/components/ui";
+import { Alert, Button, Card, CardTitle, Skeleton, StatCard, StatusBadge, Stars, Tabs } from "@/components/ui";
 import { toast } from "@/components/feedback";
+import dynamic from "next/dynamic";
+import { Flame } from "lucide-react";
+import { HEAT_GRADIENT, type HeatPoint } from "@/components/Heatmap";
+
+const Heatmap = dynamic(() => import("@/components/Heatmap"), { ssr: false, loading: () => <Skeleton className="h-[26rem] !rounded-xl" /> });
+const PRIORITY_WEIGHT: Record<string, number> = { Urgent: 1, High: 0.8, Medium: 0.6, Low: 0.4 };
 
 const MONTH_SERIES: Series[] = [
     { key: "created", label: "Reported", color: "var(--series-1)" },
@@ -36,6 +42,7 @@ export default function AnalyticsView({ complaintsHref }: { complaintsHref: stri
     const [error, setError] = useState("");
     const [showTable, setShowTable] = useState(false);
     const [reload, setReload] = useState(0);
+    const [heatOpenOnly, setHeatOpenOnly] = useState(true);
 
     useEffect(() => {
         api.get<Analytics>("/citizen/analytics")
@@ -51,6 +58,14 @@ export default function AnalyticsView({ complaintsHref }: { complaintsHref: stri
         const total = Object.values(s).reduce((a, b) => a + b, 0);
         return { total, open: (s["Pending"] ?? 0) + (s["In Progress"] ?? 0), resolved: s["Resolved"] ?? 0 };
     }, [data]);
+
+    const heatPoints = useMemo<HeatPoint[]>(
+        () =>
+            (data?.points ?? [])
+                .filter((p) => !heatOpenOnly || p.open)
+                .map((p) => ({ lat: p.lat, lng: p.lng, weight: p.open ? (PRIORITY_WEIGHT[p.priority] ?? 0.6) : 0.3 })),
+        [data, heatOpenOnly],
+    );
 
     if (error) return <Alert kind="error">{error}</Alert>;
     if (!data) {
@@ -166,6 +181,47 @@ export default function AnalyticsView({ complaintsHref }: { complaintsHref: stri
                 </Card>
             </div>
 
+            <Card>
+                <CardTitle
+                    icon={<Flame />}
+                    action={
+                        <Tabs
+                            value={heatOpenOnly ? "open" : "all"}
+                            onChange={(v) => setHeatOpenOnly(v === "open")}
+                            options={[
+                                { value: "open", label: "Open", count: data.points.filter((p) => p.open).length },
+                                { value: "all", label: "All", count: data.points.length },
+                            ]}
+                        />
+                    }
+                >
+                    Where problems cluster
+                </CardTitle>
+                <p className="-mt-3 mb-4 text-sm text-slate-500">
+                    Pinned reports only{heatOpenOnly ? "; urgent ones weigh more" : ""}. Deeper colour = more reports in that spot.
+                </p>
+                {heatPoints.length === 0 ? (
+                    <p className="py-12 text-center text-sm text-slate-500">No pinned reports yet. They appear here once citizens drop a pin on the map.</p>
+                ) : (
+                    <>
+                        <Heatmap points={heatPoints} />
+                        <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                            <span>Fewer</span>
+                            <span aria-hidden className="h-2 w-40 rounded-full" style={{ background: `linear-gradient(to right, ${Object.values(HEAT_GRADIENT).join(", ")})` }} />
+                            <span>More</span>
+                        </div>
+                    </>
+                )}
+            </Card>
+
+            {data.byCategory.length > 0 && (
+                <Card>
+                    <CardTitle>Open complaints by type</CardTitle>
+                    <BarList rows={data.byCategory.map((c) => ({ label: c.category, value: c.count }))} empty="No open complaints." />
+                    {data.aiEnabled && <p className="mt-3 text-xs text-slate-400">Types are suggested by the AI helper when a report comes in.</p>}
+                </Card>
+            )}
+
             <div className="grid lg:grid-cols-2 gap-6">
                 <Card>
                     <CardTitle>Complaints by zone</CardTitle>
@@ -188,7 +244,7 @@ export default function AnalyticsView({ complaintsHref }: { complaintsHref: stri
                             {data.topUpvoted.map((t) => (
                                 <li key={t.complaintId} className="flex items-center gap-3 py-3">
                                     <span className="w-10 h-10 shrink-0 rounded-xl bg-brand-50 text-brand-700 flex flex-col items-center justify-center leading-none">
-                                        <span className="font-extrabold tabular-nums">{t.upvotes + 1}</span>
+                                        <span className="font-bold tabular-nums">{t.upvotes + 1}</span>
                                         <span className="text-[9px] font-semibold uppercase">people</span>
                                     </span>
                                     <Link href={`${complaintsHref}?open=${t.complaintId}`} className="flex-1 min-w-0 hover:underline">

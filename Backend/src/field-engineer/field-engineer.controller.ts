@@ -29,6 +29,9 @@ import {
   RegisterEngineerDto,
   UpdateAssignmentStatusDto,
 } from './DTO/field-engineer.dto';
+import { Audited, bodyField, param } from '../account/audited';
+import { AuthThrottle } from '../common/throttle';
+import { cleanUploadedImage } from '../common/image';
 
 type EngineerRequest = Request & { user: { id: number } };
 
@@ -49,12 +52,14 @@ export class FieldEngineerController {
   // Register — admin only: only admins can provision field engineer accounts
   @UseGuards(AuthGuard('admin-jwt'))
   @Post('register')
+  @Audited('engineer_created', bodyField('email'))
   @UsePipes(new ValidationPipe())
   async register(@Body() dto: RegisterEngineerDto): Promise<object> {
     return await this.fieldEngineerService.register(dto);
   }
 
   @Post('login')
+  @AuthThrottle()
   @UsePipes(new ValidationPipe())
   async login(@Body() dto: LoginEngineerDto): Promise<object> {
     return await this.fieldEngineerService.login(dto);
@@ -75,6 +80,13 @@ export class FieldEngineerController {
 
   @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
   @Post('assign')
+  @Audited(
+    'engineer_assigned',
+    (req) =>
+      `complaint #${String((req.body as { complaintId?: number })?.complaintId)}`,
+    (req) =>
+      `engineer #${String((req.body as { engineerId?: number })?.engineerId)}`,
+  )
   @UsePipes(new ValidationPipe())
   async assignComplaint(
     @Body() dto: AssignComplaintDto,
@@ -102,6 +114,11 @@ export class FieldEngineerController {
 
   @UseGuards(FieldEngineerAuthGuard)
   @Patch('assignment/:assignmentId/status')
+  @Audited(
+    'job_status_changed',
+    param('job', 'assignmentId'),
+    bodyField('status'),
+  )
   @UsePipes(new ValidationPipe())
   async updateStatus(
     @Param('assignmentId', ParseIntPipe) assignmentId: number,
@@ -149,6 +166,7 @@ export class FieldEngineerController {
     if (!file) {
       throw new HttpException('Image file is required', HttpStatus.BAD_REQUEST);
     }
+    await cleanUploadedImage(file);
     const imageUrl = `uploads/repairs/${file.filename}`;
     return await this.fieldEngineerService.uploadRepairPhoto(
       assignmentId,

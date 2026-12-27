@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
                     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
                 ],
             },
+            {
+                // Browsers must always fetch the newest service worker
+                source: "/service-worker.js",
+                headers: [
+                    { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+                    { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+                ],
+            },
         ];
     },
 };

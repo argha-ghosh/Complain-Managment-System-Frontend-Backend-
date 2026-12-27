@@ -11,6 +11,7 @@ import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
 import { AdminEntity } from './Entity/admin.entity';
+import { SecurityService } from '../account/security.service';
 import { ProfileEntity } from './Entity/profile.entity';
 import { ZoneOfficerEntity } from './Entity/zoneOfficer.entity';
 import { FieldEngineerEntity } from '../field-engineer/Entity/field-engineer.entity';
@@ -39,6 +40,7 @@ export class AdminService {
     private engineerRepository: Repository<FieldEngineerEntity>,
     private mailService: MailerService,
     private jwtService: JwtService,
+    private readonly security: SecurityService,
   ) {}
 
   private sanitizeAdmin(
@@ -203,10 +205,19 @@ export class AdminService {
     if (!admin || !mydata.password) {
       throw new UnauthorizedException('Invalid email or password');
     }
+    const record = {
+      role: 'admin' as const,
+      id: admin.id,
+      name: admin.name,
+      email: admin.email,
+    };
+    await this.security.assertNotLocked('admin', record.id);
     const match = await bcrypt.compare(mydata.password, admin.password);
     if (!match) {
+      await this.security.loginFailed(record);
       throw new UnauthorizedException('Invalid email or password');
     }
+    await this.security.loginSucceeded(record);
     const payload = { sub: admin.id, email: admin.email };
     const token = this.jwtService.sign(payload);
     return {

@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
 import { ArrowRight, HardHat, House, Landmark, LogIn, Mail, ShieldCheck, LockKeyhole, type LucideIcon } from "lucide-react";
-import api, { apiErrorMessage, saveSession, ROLE_HOME, type Role, type SessionUser } from "@/lib/api";
+import api, { apiErrorMessage, saveSession, type Role, type SessionUser } from "@/lib/api";
+import { homeAfterSignIn } from "@/lib/roles";
 import AuthShell from "@/components/AuthShell";
 import { Alert, Button } from "@/components/ui";
 import { AuthField, AuthInput, RolePicker } from "@/components/authKit";
+import GoogleButton from "@/components/GoogleButton";
+import { useT } from "@/components/i18n";
 
 type RoleConfig = {
     label: string;
@@ -78,6 +81,8 @@ export default function SignInForm({ initialRole }: { initialRole: Role }) {
     const [loading, setLoading] = useState(false);
     const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
     const config = ROLES[role];
+    const t = useT();
+    const showError = useCallback((message: string) => setError(message), []);
 
     // Offer first-admin setup when no admin account exists yet
     useEffect(() => {
@@ -111,7 +116,7 @@ export default function SignInForm({ initialRole }: { initialRole: Role }) {
             .then((res) => {
                 const { token, user } = config.readSession(res.data, trimmed);
                 saveSession(token, user, role);
-                window.location.href = ROLE_HOME[role];
+                window.location.href = homeAfterSignIn(role, window.location.search);
             })
             .catch((err) => {
                 setError(apiErrorMessage(err, `No ${config.label.toLowerCase()} account matches that email and password.`));
@@ -131,33 +136,45 @@ export default function SignInForm({ initialRole }: { initialRole: Role }) {
             wide
             icon={<LogIn />}
             eyebrow={`${config.label} sign in`}
-            title="Welcome back"
-            subtitle="Choose who you are, then sign in with your email and password."
+            title={t("Welcome back")}
+            subtitle={t("Choose who you are, then sign in with your email and password.")}
             points={config.points}
             footer={footer}
         >
             <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                 <RolePicker
-                    legend="I am signing in as"
-                    options={ORDER.map((r) => ({ value: r, label: ROLES[r].label, blurb: ROLES[r].blurb, Icon: ROLES[r].Icon }))}
+                    legend={t("I am signing in as")}
+                    options={ORDER.map((r) => ({ value: r, label: t(ROLES[r].label), blurb: ROLES[r].blurb, Icon: ROLES[r].Icon }))}
                     value={role}
                     onChange={chooseRole}
                 />
 
-                <AuthField label="Email">
+                <AuthField label={t("Email")}>
                     <AuthInput icon={Mail} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={config.emailPlaceholder} autoComplete="email" autoFocus />
                 </AuthField>
 
-                <AuthField label="Password">
-                    <AuthInput icon={LockKeyhole} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" />
+                <AuthField
+                    label={
+                        <span className="flex items-center justify-between gap-2">
+                            {t("Password")}
+                            <Link href={`/forgot-password?role=${role}`} className="text-xs font-semibold text-brand-700 hover:underline">
+                                {t("Forgot password?")}
+                            </Link>
+                        </span>
+                    }
+                >
+                    <AuthInput icon={LockKeyhole} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("Enter your password")} autoComplete="current-password" />
                 </AuthField>
 
                 <Alert kind="error">{error}</Alert>
 
                 <Button type="submit" loading={loading} className="w-full h-12 text-base group">
-                    {loading ? "Signing in…" : <>Sign in as {config.label} <ArrowRight className="transition-transform group-hover:translate-x-0.5" /></>}
+                    {loading ? t("Signing in…") : <>{t("Sign in")} · {t(config.label)} <ArrowRight className="transition-transform group-hover:translate-x-0.5" /></>}
                 </Button>
             </form>
+            <div className="mt-6">
+                <GoogleButton role={role} onError={showError} />
+            </div>
         </AuthShell>
     );
 }

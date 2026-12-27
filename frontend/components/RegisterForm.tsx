@@ -11,6 +11,7 @@ import api, { apiErrorMessage, type Role } from "@/lib/api";
 import AuthShell from "@/components/AuthShell";
 import { AdminSchema } from "@/components/AdminForm";
 import { AuthField, AuthInput, RolePicker, type RoleOption } from "@/components/authKit";
+import GoogleButton from "@/components/GoogleButton";
 import { Alert, Button, ButtonLink, Spinner } from "@/components/ui";
 
 const GMAIL = /^[a-zA-Z0-9._+-]+@gmail\.com$/;
@@ -69,14 +70,13 @@ export default function RegisterForm({ initialRole }: { initialRole: Role }) {
 
 function Done({ role, title, children }: { role: Role; title: string; children: ReactNode }) {
     return (
-        <div className="rounded-2xl bg-brand-50/70 ring-1 ring-brand-200 p-6 text-center">
-            <span className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow flex items-center justify-center">
-                <CheckCircle2 className="w-7 h-7" />
-            </span>
-            <h3 className="mt-4 text-lg font-bold text-slate-900">{title}</h3>
+        <div className="rounded-md border-l-4 border-brand-600 bg-brand-50 p-5">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <CheckCircle2 className="w-5 h-5 text-brand-700" aria-hidden /> {title}
+            </h3>
             <p className="mt-1 text-sm text-slate-600">{children}</p>
-            <ButtonLink href={`/login?role=${role}`} className="mt-5 h-12 px-6 group">
-                Sign in now <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
+            <ButtonLink href={`/login?role=${role}`} className="mt-4">
+                Sign in now <ArrowRight />
             </ButtonLink>
         </div>
     );
@@ -84,11 +84,10 @@ function Done({ role, title, children }: { role: Role; title: string; children: 
 
 function Note({ Icon, title, children }: { Icon: LucideIcon; title: string; children: ReactNode }) {
     return (
-        <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-6 text-center">
-            <span className="mx-auto w-14 h-14 rounded-2xl bg-surface ring-1 ring-slate-200 text-slate-500 flex items-center justify-center">
-                <Icon className="w-7 h-7" />
-            </span>
-            <h3 className="mt-4 text-lg font-bold text-slate-900">{title}</h3>
+        <div className="rounded-md border border-slate-200 bg-slate-50 p-5">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <Icon className="w-5 h-5 text-slate-500" aria-hidden /> {title}
+            </h3>
             <div className="mt-1 text-sm text-slate-600">{children}</div>
         </div>
     );
@@ -96,7 +95,7 @@ function Note({ Icon, title, children }: { Icon: LucideIcon; title: string; chil
 
 function SubmitButton({ loading, disabled, children }: { loading: boolean; disabled?: boolean; children: ReactNode }) {
     return (
-        <Button type="submit" loading={loading} disabled={disabled} className="w-full h-12 text-base group">
+        <Button type="submit" loading={loading} disabled={disabled} className="w-full h-12 text-base">
             {loading ? "Creating account…" : <>{children} <ArrowRight className="transition-transform group-hover:translate-x-0.5" /></>}
         </Button>
     );
@@ -117,6 +116,7 @@ function CitizenForm() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [done, setDone] = useState(false);
+    const [doneMessage, setDoneMessage] = useState("");
 
     const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -132,12 +132,20 @@ function CitizenForm() {
         const { phone, nid, ...rest } = result.data;
         setLoading(true);
         api.post("/citizen/register", { ...rest, ...(phone ? { phone } : {}), ...(nid ? { nid } : {}) })
-            .then(() => setDone(true))
+            .then((res) => {
+                setDoneMessage((res.data as { message?: string })?.message ?? "");
+                setDone(true);
+            })
             .catch((err) => setError(apiErrorMessage(err, "Registration failed. Please try again.")))
             .finally(() => setLoading(false));
     }
 
-    if (done) return <Done role="citizen" title="Your account is ready">Sign in with {form.email.trim()} to report your first problem.</Done>;
+    if (done)
+        return (
+            <Done role="citizen" title="Your account is ready">
+                {doneMessage.includes("confirmation") ? <>{doneMessage} Open it, then sign in to report your first problem.</> : <>Sign in with {form.email.trim()} to report your first problem.</>}
+            </Done>
+        );
 
     return (
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -160,6 +168,7 @@ function CitizenForm() {
             </div>
             <Alert kind="error">{error}</Alert>
             <SubmitButton loading={loading}>Create citizen account</SubmitButton>
+            <GoogleButton role="citizen" mode="signup" onError={setError} />
         </form>
     );
 }

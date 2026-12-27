@@ -59,6 +59,25 @@ export class CitizenComplaintEntity {
   @Column({ type: 'timestamptz', nullable: true })
   resolvedAt?: Date | null;
 
+  // ── Automation
+  // Last time the overdue job raised the priority or alerted staff
+  @Column({ type: 'timestamptz', nullable: true })
+  escalatedAt?: Date | null;
+
+  // When the "due tomorrow" reminder went out
+  @Column({ type: 'timestamptz', nullable: true })
+  dueReminderAt?: Date | null;
+
+  // ── AI triage (suggestions only; staff decide)
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  category?: string | null;
+
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  aiPriority?: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  aiSummary?: string | null;
+
   @OneToMany(() => ComplaintUpvoteEntity, (u) => u.complaint)
   upvotes?: ComplaintUpvoteEntity[];
 

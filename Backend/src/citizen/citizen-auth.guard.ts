@@ -7,6 +7,7 @@ import {
 import { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
 import { requireEnvValue } from '../common/jwt-secret';
+import { SecurityService } from '../account/security.service';
 
 type CitizenPayload = {
   id: number;
@@ -16,7 +17,9 @@ type CitizenPayload = {
 
 @Injectable()
 export class CitizenAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  constructor(private readonly security: SecurityService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const authHeader = request.headers.authorization;
     const token = authHeader?.startsWith('Bearer ')
@@ -41,6 +44,14 @@ export class CitizenAuthGuard implements CanActivate {
     ) {
       throw new UnauthorizedException('Invalid citizen token');
     }
+
+    const claims = payload;
+
+    await this.security.assertSessionValid(
+      'citizen',
+      Number(claims.id ?? claims.sub),
+      claims.iat,
+    );
 
     request.user = payload;
     return true;

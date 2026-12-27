@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function ProblemMapPage() {
     return (
         <PageShell width="max-w-7xl">
-            <PageHeader eyebrow="Public" icon={<MapIcon />} title="Problem map" subtitle="Reported road and drainage problems across Dhaka, coloured by repair status." />
+            <PageHeader eyebrow="Open to everyone" icon={<MapIcon />} title="Problem map" subtitle="Reported road and drainage problems across Dhaka, coloured by repair status." />
             <ProblemMap />
         </PageShell>
     );

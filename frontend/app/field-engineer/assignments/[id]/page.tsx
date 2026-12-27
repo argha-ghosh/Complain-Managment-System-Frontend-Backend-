@@ -11,6 +11,8 @@ import Timeline from "@/components/Timeline";
 import { DueChip, PriorityBadge } from "@/components/Priority";
 import PhotoPicker from "@/components/PhotoPicker";
 import { Alert, Button, Card, CardTitle, EmptyState, Input, PageShell, StatusBadge, TextArea, formatDate } from "@/components/ui";
+import ComplaintChat from "@/components/ComplaintChat";
+import { useComplaintUpdates } from "@/lib/realtime";
 
 const STATUSES = [
     { value: "Assigned", label: "Not started", Icon: Pin },
@@ -40,6 +42,10 @@ export default function AssignmentPage() {
     }, [id]);
 
     useEffect(load, [load]);
+    useComplaintUpdates(assignment?.complaintId, () => {
+        load();
+        setHistoryKey((k) => k + 1);
+    });
 
     // Runs an action, shows its result, then reloads the assignment
     function run(action: Promise<unknown>, done: string) {
@@ -99,7 +105,7 @@ export default function AssignmentPage() {
                             <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-6 border-b border-slate-100">
                                 <div>
                                     <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">Field engineer job</p>
-                                    <h1 className="text-2xl font-extrabold">Job #{assignment.assignmentId}</h1>
+                                    <h1 className="text-2xl font-bold">Job #{assignment.assignmentId}</h1>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     {assignment.complaint && <PriorityBadge priority={assignment.complaint.priority} />}
@@ -219,6 +225,8 @@ export default function AssignmentPage() {
                                 <p className="text-sm text-slate-500">No notes yet.</p>
                             )}
                         </Card>
+
+                        {assignment.complaintId != null && <ComplaintChat complaintId={assignment.complaintId} />}
 
                         {assignment.complaintId != null && (
                             <Card>

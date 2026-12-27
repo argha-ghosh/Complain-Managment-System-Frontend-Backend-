@@ -8,6 +8,7 @@ import { useSessionUser } from "@/lib/useSession";
 import type { Citizen } from "@/lib/types";
 import { DetailList, DetailRow, ProfileHero } from "@/components/profileKit";
 import { Alert, ButtonLink, Card, CardTitle, EmptyState, PageShell, StatCard, StatusBadge, formatDate, formatDay } from "@/components/ui";
+import AccountPanel from "@/components/AccountPanel";
 
 // Show only the last 4 digits of the NID
 function maskNid(nid?: string | null) {
@@ -84,6 +85,9 @@ export default function CitizenProfilePage() {
                         ))}
                     </ul>
                 </Card>
+            </div>
+            <div className="mt-6">
+                <AccountPanel />
             </div>
         </PageShell>
     );
