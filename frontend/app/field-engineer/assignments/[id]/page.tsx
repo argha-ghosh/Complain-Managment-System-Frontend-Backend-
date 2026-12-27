@@ -4,15 +4,23 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage, uploadUrl } from "@/lib/api";
-import type { Assignment } from "@/lib/types";
+import type { Assignment, PhotoKind, RepairPhoto } from "@/lib/types";
+import { PROOF_RADIUS_M, deviceLocation, metresBetween, readPhotoLocation, type PhotoPoint } from "@/lib/photoLocation";
 import ComplaintDetails from "@/components/ComplaintDetails";
-import { ArrowLeft, Camera, CheckCircle2, ClipboardCheck, History, Info, MessageSquare, Navigation, Pin, Upload, Wrench } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, CircleAlert, ClipboardCheck, History, Info, LocateFixed, MapPinOff, MessageSquare, Navigation, Pin, RotateCcw, Upload, Wrench } from "lucide-react";
 import Timeline from "@/components/Timeline";
 import { DueChip, PriorityBadge } from "@/components/Priority";
 import PhotoPicker from "@/components/PhotoPicker";
 import { Alert, Button, Card, CardTitle, EmptyState, Input, PageShell, StatusBadge, TextArea, formatDate } from "@/components/ui";
 import ComplaintChat from "@/components/ComplaintChat";
 import { useComplaintUpdates } from "@/lib/realtime";
+
+const KINDS: { value: PhotoKind; label: string; hint: string }[] = [
+    { value: "before", label: "Before", hint: "The damage when you arrived" },
+    { value: "progress", label: "During", hint: "Work in progress" },
+    { value: "after", label: "After", hint: "The finished repair. Needed to close the job" },
+];
+const KIND_LABEL: Record<PhotoKind, string> = { before: "Before", progress: "During", after: "After" };
 
 const STATUSES = [
     { value: "Assigned", label: "Not started", Icon: Pin },
@@ -29,6 +37,9 @@ export default function AssignmentPage() {
     const [comment, setComment] = useState("");
     const [photo, setPhoto] = useState<File | null>(null);
     const [caption, setCaption] = useState("");
+    const [kind, setKind] = useState<PhotoKind>("progress");
+    const [point, setPoint] = useState<PhotoPoint | null>(null);
+    const [locating, setLocating] = useState(false);
     const [busy, setBusy] = useState(false);
     const [historyKey, setHistoryKey] = useState(0);
 
@@ -69,6 +80,15 @@ export default function AssignmentPage() {
         setComment("");
     }
 
+    // Where was this photo taken? The photo's own GPS first, else the phone's position now
+    async function locate(original?: File) {
+        setLocating(true);
+        setPoint(null);
+        const found = (original && (await readPhotoLocation(original))) || (await deviceLocation());
+        setPoint(found);
+        setLocating(false);
+    }
+
     function uploadPhoto(e: SyntheticEvent<HTMLFormElement>) {
         e.preventDefault();
         if (!photo) {
@@ -82,10 +102,26 @@ export default function AssignmentPage() {
         const data = new FormData();
         data.append("image", photo);
         if (caption.trim()) data.append("caption", caption.trim());
-        run(api.post(`/field-engineer/assignment/${id}/photo`, data), "Photo uploaded.");
+        data.append("kind", kind);
+        if (point) {
+            data.append("latitude", point.lat.toFixed(6));
+            data.append("longitude", point.lng.toFixed(6));
+            data.append("locationSource", point.source);
+        }
+        run(api.post(`/field-engineer/assignment/${id}/photo`, data), `${KIND_LABEL[kind]} photo uploaded.`);
         setPhoto(null);
         setCaption("");
+        setPoint(null);
     }
+
+    const complaint = assignment?.complaint;
+    const pin = complaint?.latitude != null && complaint.longitude != null ? { lat: complaint.latitude, lng: complaint.longitude } : null;
+    const pointDistance = point && pin ? Math.round(metresBetween(point, pin)) : null;
+    // Same rule as the server: an "after" photo (taken since any reopen), near the pin when there is one
+    const reopenedAt = complaint?.reopenedAt ? new Date(complaint.reopenedAt).getTime() : 0;
+    const afterPhotos = (assignment?.photos ?? []).filter((p) => p.kind === "after" && (!reopenedAt || new Date(p.uploadedAt ?? 0).getTime() > reopenedAt));
+    const proofOk = afterPhotos.some((p) => !pin || (p.distanceMeters != null && p.distanceMeters <= PROOF_RADIUS_M));
+    const blockResolve = status === "Resolved" && assignment?.status !== "Resolved" && !proofOk;
 
     return (
         <PageShell width="max-w-6xl">
@@ -150,6 +186,12 @@ export default function AssignmentPage() {
                                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                                     <img src={src} alt={p.caption || "Repair photo"} className="aspect-square w-full object-cover transition group-hover:scale-105" />
                                                 </a>
+                                                <span className="theme-fixed absolute left-2 top-2 flex flex-wrap gap-1">
+                                                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${p.kind === "after" ? "bg-brand-600 text-white" : "bg-white/90 text-slate-800"}`}>
+                                                        {KIND_LABEL[p.kind ?? "progress"]}
+                                                    </span>
+                                                    <DistanceTag photo={p} pinned={!!pin} />
+                                                </span>
                                                 {p.caption && (
                                                     <figcaption className="theme-fixed absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900/75 to-transparent px-2.5 pb-2 pt-6 text-xs font-medium text-white">
                                                         {p.caption}
@@ -160,14 +202,37 @@ export default function AssignmentPage() {
                                     })}
                                 </div>
                             ) : (
-                                <p className="text-sm text-slate-500 mb-5">No photos yet. Before-and-after shots help the officer close the job.</p>
+                                <p className="text-sm text-slate-500 mb-5">No photos yet. You&apos;ll need an &ldquo;After&rdquo; photo taken at the spot to close this job.</p>
                             )}
                             <form onSubmit={uploadPhoto} className="space-y-3">
-                                <PhotoPicker file={photo} onChange={setPhoto} label="Add a repair photo" />
+                                <fieldset>
+                                    <legend className="mb-2 text-sm font-semibold text-slate-700">What does this photo show?</legend>
+                                    <div className="grid grid-cols-3 gap-2" role="radiogroup">
+                                        {KINDS.map((k) => (
+                                            <button
+                                                key={k.value}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={kind === k.value}
+                                                onClick={() => setKind(k.value)}
+                                                className={`rounded-md border px-2 py-2 text-left transition ${
+                                                    kind === k.value ? "border-brand-600 bg-brand-50" : "border-slate-300 bg-surface hover:border-slate-400"
+                                                }`}
+                                            >
+                                                <span className="block text-sm font-semibold text-slate-900">{k.label}</span>
+                                                <span className="hidden sm:block text-xs text-slate-500">{k.hint}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </fieldset>
+                                <PhotoPicker file={photo} onChange={setPhoto} onOriginal={(f) => void locate(f)} label={`Add a${kind === "after" ? "n" : ""} ${KIND_LABEL[kind].toLowerCase()} photo`} />
                                 {photo && (
-                                    <div className="flex gap-2 animate-fade-up">
-                                        <Input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption, e.g. After clearing" aria-label="Caption" />
-                                        <Button type="submit" loading={busy}>{!busy && <Upload />} Upload</Button>
+                                    <div className="space-y-3 animate-fade-up">
+                                        <LocationLine locating={locating} point={point} distance={pointDistance} pinned={!!pin} kind={kind} onRetry={() => void locate()} />
+                                        <div className="flex gap-2">
+                                            <Input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption, e.g. Drain cleared" aria-label="Caption" />
+                                            <Button type="submit" loading={busy} disabled={locating}>{!busy && <Upload />} Upload</Button>
+                                        </div>
                                     </div>
                                 )}
                             </form>
@@ -197,10 +262,26 @@ export default function AssignmentPage() {
                                     );
                                 })}
                             </div>
-                            <Button onClick={updateStatus} loading={busy} disabled={status === assignment.status} className="w-full mt-4">
+                            {complaint?.reopenCount ? (
+                                <p className="mt-4 flex gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
+                                    <RotateCcw className="w-4 h-4 mt-0.5 shrink-0" />
+                                    <span>The citizen reopened this job{complaint.reopenReason ? <>: &ldquo;{complaint.reopenReason}&rdquo;</> : "."}</span>
+                                </p>
+                            ) : null}
+                            {blockResolve && (
+                                <p className="mt-4 flex gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                                    <CircleAlert className="w-4 h-4 mt-0.5 shrink-0" />
+                                    <span>
+                                        {afterPhotos.length === 0
+                                            ? <>Upload an <b>After</b> photo of the finished repair first.</>
+                                            : <>Your After photo needs a location within {PROOF_RADIUS_M} m of the pin. Take it on site with location turned on.</>}
+                                    </span>
+                                </p>
+                            )}
+                            <Button onClick={updateStatus} loading={busy} disabled={status === assignment.status || blockResolve} className="w-full mt-4">
                                 Save status
                             </Button>
-                            <p className="text-xs text-slate-500 mt-3">Marking the job resolved also resolves the citizen&apos;s complaint and lets them rate the repair.</p>
+                            <p className="text-xs text-slate-500 mt-3">To mark the job resolved you need an &ldquo;After&rdquo; photo taken at the spot. The citizen can reopen the job within 7 days if it isn&apos;t fixed.</p>
                         </Card>
 
                         <Card>
@@ -238,5 +319,57 @@ export default function AssignmentPage() {
                 </div>
             )}
         </PageShell>
+    );
+}
+
+/** Small tag on a photo: where it was taken relative to the pin */
+function DistanceTag({ photo, pinned }: { photo: RepairPhoto; pinned: boolean }) {
+    if (photo.distanceMeters != null) {
+        const near = photo.distanceMeters <= PROOF_RADIUS_M;
+        return (
+            <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${near ? "bg-white/90 text-brand-800" : "bg-amber-400 text-amber-950"}`}>
+                {photo.distanceMeters} m from pin
+            </span>
+        );
+    }
+    if (pinned && photo.kind === "after") return <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-amber-950">No location</span>;
+    return null;
+}
+
+/** What we know about where the chosen photo was taken */
+function LocationLine({ locating, point, distance, pinned, kind, onRetry }: {
+    locating: boolean;
+    point: PhotoPoint | null;
+    distance: number | null;
+    pinned: boolean;
+    kind: PhotoKind;
+    onRetry: () => void;
+}) {
+    if (locating) {
+        return <p className="flex items-center gap-2 text-sm text-slate-600"><LocateFixed className="w-4 h-4 animate-pulse" /> Finding where this photo was taken…</p>;
+    }
+    if (!point) {
+        return (
+            <p className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm ${kind === "after" && pinned ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
+                <MapPinOff className="w-4 h-4 shrink-0" />
+                <span className="flex-1">No location. {kind === "after" && pinned ? "An After photo needs one to close the job: allow location access and try again." : "That's fine for this kind of photo."}</span>
+                <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2">Use my location</button>
+            </p>
+        );
+    }
+    const from = point.source === "photo" ? "from the photo" : "from your phone";
+    if (distance == null) {
+        return <p className="flex items-center gap-2 text-sm text-slate-600"><LocateFixed className="w-4 h-4" /> Location found ({from}). This report has no pin to compare it with.</p>;
+    }
+    const near = distance <= PROOF_RADIUS_M;
+    return (
+        <p className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm ${near ? "border-brand-200 bg-brand-50 text-brand-800" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+            <LocateFixed className="w-4 h-4 shrink-0" />
+            <span className="flex-1">
+                Taken <b>{distance} m</b> from the reported spot ({from}).
+                {!near && kind === "after" && ` An After photo must be within ${PROOF_RADIUS_M} m to close the job.`}
+            </span>
+            {!near && <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2">Use my location now</button>}
+        </p>
     );
 }

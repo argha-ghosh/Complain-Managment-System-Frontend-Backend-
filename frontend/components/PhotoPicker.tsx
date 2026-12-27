@@ -10,10 +10,12 @@ type Props = {
     onChange: (file: File | null) => void;
     label?: string;
     accept?: string;
+    /** Gets the untouched file first (e.g. to read its GPS position, which shrinking removes) */
+    onOriginal?: (file: File) => void;
 };
 
 /** Drag-and-drop photo field with a live preview. Photos are shrunk and stripped of location data first. */
-export default function PhotoPicker({ file, onChange, label = "Add a photo", accept = ".jpg,.jpeg,.png,.webp" }: Props) {
+export default function PhotoPicker({ file, onChange, label = "Add a photo", accept = ".jpg,.jpeg,.png,.webp", onOriginal }: Props) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = useState(false);
     const [shrinking, setShrinking] = useState(false);
@@ -24,6 +26,7 @@ export default function PhotoPicker({ file, onChange, label = "Add a photo", acc
             setSavedBytes(0);
             return onChange(null);
         }
+        onOriginal?.(next);
         setShrinking(true);
         compressImage(next)
             .then((small) => {

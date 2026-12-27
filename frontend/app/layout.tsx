@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Bengali, Public_Sans, Source_Serif_4 } from "next/font/google";
+import { Bricolage_Grotesque, Figtree, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/NavbarClient";
 import Footer from "@/components/footer";
@@ -11,17 +11,17 @@ import InstallApp from "@/components/InstallApp";
 import { LangProvider } from "@/components/i18n";
 import { getLang } from "@/lib/i18n.server";
 
-// Public Sans: a plain, very legible typeface made for public-service websites
-const publicSans = Public_Sans({
+// Figtree: a friendly, very legible sans for all body text
+const bodyFont = Figtree({
     subsets: ["latin"],
-    variable: "--font-public",
+    variable: "--font-body",
     display: "swap",
 });
 
-// Serif for large headings only
-const serif = Source_Serif_4({
+// Bricolage Grotesque: a characterful sans for large headings only
+const headingFont = Bricolage_Grotesque({
     subsets: ["latin"],
-    variable: "--font-serif",
+    variable: "--font-heading",
     weight: ["600", "700"],
     display: "swap",
 });
@@ -55,7 +55,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     const lang = await getLang();
     return (
-        <html lang={lang} className={`${publicSans.variable} ${serif.variable} ${bengali.variable} h-full`} suppressHydrationWarning>
+        <html lang={lang} className={`${bodyFont.variable} ${headingFont.variable} ${bengali.variable} h-full`} suppressHydrationWarning>
             <head>
                 {/* Sets the theme and sidebar state before the first paint */}
                 <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

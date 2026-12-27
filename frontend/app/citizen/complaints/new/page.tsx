@@ -43,6 +43,8 @@ export default function NewCitizenComplaint() {
     const [image, setImage] = useState<File | null>(null);
     const [error, setError] = useState("");
     const [createdId, setCreatedId] = useState<number | null>(null);
+    // Set when the new report looks like an existing one
+    const [similar, setSimilar] = useState<{ id: number; reason: "photo" | "nearby" } | null>(null);
     const [loading, setLoading] = useState(false);
     const [pin, setPin] = useState<LatLng | null>(null);
     const [nearby, setNearby] = useState<CitizenComplaint[]>([]);
@@ -53,14 +55,15 @@ export default function NewCitizenComplaint() {
     const [blocked, setBlocked] = useState(false);
     const onVerifyStatus = useCallback((b: boolean) => setBlocked(b), []);
 
-    // Open reports in the chosen ward, so people can say "me too" instead of filing a duplicate
+    // Open reports close to the pin (or in the chosen ward), so people can say
+    // "me too" instead of filing a duplicate
     useEffect(() => {
-        if (!corporation || !zone || !ward) return;
+        if (!pin && (!corporation || !zone || !ward)) return;
         let stale = false;
-        Promise.all([
-            api.get<CitizenComplaint[]>("/citizen/map", { params: { corporation, zone, ward, open: true } }),
-            api.get<number[]>("/citizen/my-upvotes"),
-        ])
+        const list = pin
+            ? api.get<CitizenComplaint[]>("/citizen/nearby", { params: { lat: pin.lat.toFixed(6), lng: pin.lng.toFixed(6) } })
+            : api.get<CitizenComplaint[]>("/citizen/map", { params: { corporation, zone, ward, open: true } });
+        Promise.all([list, api.get<number[]>("/citizen/my-upvotes")])
             .then(([list, mine]) => {
                 if (stale) return;
                 setNearby(list.data);
@@ -70,7 +73,7 @@ export default function NewCitizenComplaint() {
         return () => {
             stale = true;
         };
-    }, [corporation, zone, ward]);
+    }, [corporation, zone, ward, pin]);
 
     useEffect(() => {
         api.get<LocationTree>("/citizen/locations")
@@ -108,6 +111,7 @@ export default function NewCitizenComplaint() {
         api.post("/citizen/complaint/submit", data)
             .then((res) => {
                 setCreatedId(res.data.complaintId);
+                setSimilar(res.data.duplicateOfId ? { id: res.data.duplicateOfId, reason: res.data.duplicateReason } : null);
                 setTitle("");
                 setDescription("");
                 setImage(null);
@@ -128,6 +132,17 @@ export default function NewCitizenComplaint() {
                     <p className="mt-2 text-slate-600">Your complaint number is</p>
                     <p className="mt-2 font-display text-5xl font-bold text-brand-700 tabular-nums">#{createdId}</p>
                     <p className="mt-4 text-sm text-slate-500">A zone officer will review it soon. You can follow every step on its page.</p>
+                    {similar && (
+                        <div className="mt-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm text-amber-900">
+                            <p className="font-semibold">This may already be reported as #{similar.id}</p>
+                            <p className="mt-1">
+                                {similar.reason === "photo"
+                                    ? "Your photo matches the one on that report."
+                                    : "It was pinned only a few metres away."}{" "}
+                                If it is the same problem, an officer will join the two and you&apos;ll get that report&apos;s updates.
+                            </p>
+                        </div>
+                    )}
                     <div className="mt-8 flex flex-wrap justify-center gap-3">
                         <ButtonLink href={`/citizen/complaints/${createdId}`}>Follow this complaint</ButtonLink>
                         <ButtonLink href={`/citizen/complaints/${createdId}/receipt`} variant="secondary"><QrCode /> Receipt with QR code</ButtonLink>
@@ -172,9 +187,15 @@ export default function NewCitizenComplaint() {
                     </div>
                 </Card>
 
-                {ward && nearby.length > 0 && (
+                <Card>
+                    <CardTitle icon={<LocateFixed />} action={<span className="text-xs text-slate-400">Optional · recommended</span>}>{t("Pin it on the map")}</CardTitle>
+                    <p className="-mt-3 mb-4 text-sm text-slate-500">An exact pin helps the engineer find the spot without searching.</p>
+                    <LocationPicker value={pin} onChange={setPin} />
+                </Card>
+
+                {(pin || ward) && nearby.length > 0 && (
                     <Card className="ring-amber-200 animate-fade-up">
-                        <CardTitle icon={<Users />} action={<span className="text-xs text-slate-400">{nearby.length} open in {ward}</span>}>Already reported nearby?</CardTitle>
+                        <CardTitle icon={<Users />} action={<span className="text-xs text-slate-400">{pin ? `${nearby.length} open within 150 m of your pin` : `${nearby.length} open in ${ward}`}</span>}>Already reported nearby?</CardTitle>
                         <p className="-mt-3 mb-4 text-sm text-slate-500">If your problem is one of these, press <b>Me too</b> instead — reports with more people affected get fixed sooner.</p>
                         <ul className="divide-y divide-slate-100">
                             {nearby.slice(0, 5).map((c) => {
@@ -183,7 +204,10 @@ export default function NewCitizenComplaint() {
                                     <li key={c.complaintId} className="flex flex-wrap items-center gap-3 py-3">
                                         <div className="flex-1 min-w-48">
                                             <p className="font-semibold text-slate-800">{c.title}</p>
-                                            <p className="text-xs text-slate-500">#{c.complaintId} · reported {formatDay(c.createdAt)}</p>
+                                            <p className="text-xs text-slate-500">
+                                                #{c.complaintId} · reported {formatDay(c.createdAt)}
+                                                {c.distanceMeters != null && <> · <b className="text-slate-700">{c.distanceMeters < 10 ? "right here" : `${c.distanceMeters} m away`}</b></>}
+                                            </p>
                                         </div>
                                         <StatusBadge status={c.status} />
                                         <UpvoteButton
@@ -203,12 +227,6 @@ export default function NewCitizenComplaint() {
                         </ul>
                     </Card>
                 )}
-
-                <Card>
-                    <CardTitle icon={<LocateFixed />} action={<span className="text-xs text-slate-400">Optional · recommended</span>}>{t("Pin it on the map")}</CardTitle>
-                    <p className="-mt-3 mb-4 text-sm text-slate-500">An exact pin helps the engineer find the spot without searching.</p>
-                    <LocationPicker value={pin} onChange={setPin} />
-                </Card>
 
                 <Card>
                     <CardTitle icon={<FileText />}>{t("What's the problem?")}</CardTitle>

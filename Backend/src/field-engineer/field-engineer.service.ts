@@ -20,6 +20,23 @@ import { requireEnvValue } from '../common/jwt-secret';
 import { ActivityService, complaintLink } from '../activity/activity.service';
 import { SecurityService } from '../account/security.service';
 import type { Actor } from '../activity/any-user.guard';
+import { SAME_PHOTO_MAX_DISTANCE, hashDistance } from '../common/photo-hash';
+import { PROOF_RADIUS_M, metresBetween } from '../common/geo';
+
+export type PhotoKind = 'before' | 'progress' | 'after';
+
+export type PhotoMeta = {
+  kind: PhotoKind;
+  hash: string | null;
+  location: { lat: number; lng: number; source: 'photo' | 'device' } | null;
+};
+
+/** Thrown when an upload breaks a proof rule; the caller deletes the file. */
+export class PhotoRejected extends HttpException {
+  constructor(message: string) {
+    super(message, HttpStatus.BAD_REQUEST);
+  }
+}
 
 @Injectable()
 export class FieldEngineerService {
@@ -275,7 +292,8 @@ export class FieldEngineerService {
   async uploadRepairPhoto(
     assignmentId: number,
     imageUrl: string,
-    caption?: string,
+    caption: string | undefined,
+    meta: PhotoMeta,
   ): Promise<RepairPhotoEntity> {
     const assignment = await this.assignmentRepository.findOneBy({
       assignmentId,
@@ -286,21 +304,126 @@ export class FieldEngineerService {
         HttpStatus.NOT_FOUND,
       );
     }
+    const complaint = assignment.complaintId
+      ? await this.citizenComplaintRepository.findOneBy({
+          complaintId: assignment.complaintId,
+        })
+      : null;
+
+    if (meta.kind === 'after' && meta.hash) {
+      // The citizen's own photo of the damage is not proof that it was fixed
+      if (
+        complaint?.imageHash &&
+        hashDistance(complaint.imageHash, meta.hash) <= SAME_PHOTO_MAX_DISTANCE
+      ) {
+        throw new PhotoRejected(
+          "This is the citizen's photo of the problem. Take a new photo of the finished repair.",
+        );
+      }
+      // Nor is a photo that was already used for some other job
+      const others = await this.photoRepository
+        .createQueryBuilder('p')
+        .select(['p.photoId', 'p.assignmentId', 'p.imageHash'])
+        .where('p.imageHash IS NOT NULL')
+        .andWhere('p.assignmentId != :assignmentId', { assignmentId })
+        .getMany();
+      const reused = others.find(
+        (p) => hashDistance(p.imageHash, meta.hash) <= SAME_PHOTO_MAX_DISTANCE,
+      );
+      if (reused) {
+        throw new PhotoRejected(
+          `This photo was already uploaded for job #${reused.assignmentId}. Each repair needs its own photo.`,
+        );
+      }
+    }
+
+    let distanceMeters: number | null = null;
+    if (
+      meta.location &&
+      complaint?.latitude != null &&
+      complaint.longitude != null
+    ) {
+      distanceMeters = Math.round(
+        metresBetween(
+          meta.location.lat,
+          meta.location.lng,
+          complaint.latitude,
+          complaint.longitude,
+        ),
+      );
+    }
 
     const photo = this.photoRepository.create({
       assignmentId,
       imageUrl,
       caption,
+      kind: meta.kind,
+      imageHash: meta.hash,
+      latitude: meta.location?.lat ?? null,
+      longitude: meta.location?.lng ?? null,
+      locationSource: meta.location?.source ?? null,
+      distanceMeters,
     });
 
     const saved = await this.photoRepository.save(photo);
+    const label = { before: 'Before', progress: 'Progress', after: 'After' }[
+      meta.kind
+    ];
+    const where =
+      distanceMeters != null ? ` (taken ${distanceMeters} m from the pin)` : '';
     await this.activity.log(
       assignment.complaintId,
       'photo',
-      caption ? `Repair photo added: "${caption}"` : 'Repair photo added',
+      `${label} photo added${where}${caption ? `: "${caption}"` : ''}`,
       { role: 'field_engineer', id: assignment.engineerId },
     );
     return saved;
+  }
+
+  /**
+   * What an engineer must show before a job can be marked Resolved:
+   * an "after" photo, taken near the complaint's pin when there is one.
+   * Returns how the repair was proved, or throws with what's missing.
+   */
+  private async requireRepairProof(
+    assignmentId: number,
+    complaint: CitizenComplaintEntity | null,
+  ): Promise<'verified' | 'no_pin'> {
+    // After a reopen, only photos taken since then count
+    const since = complaint?.reopenedAt ? new Date(complaint.reopenedAt) : null;
+    const after = (
+      await this.photoRepository.find({
+        where: { assignmentId, kind: 'after' },
+      })
+    ).filter((p) => !since || (p.uploadedAt && p.uploadedAt > since));
+    if (!after.length) {
+      throw new HttpException(
+        since
+          ? 'The citizen reopened this job. Add a new "After" photo of the repair before marking it resolved again.'
+          : 'Add an "After" photo of the finished repair before marking the job resolved.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const pinned = complaint?.latitude != null && complaint.longitude != null;
+    if (!pinned) return 'no_pin';
+    if (
+      after.some(
+        (p) => p.distanceMeters != null && p.distanceMeters <= PROOF_RADIUS_M,
+      )
+    )
+      return 'verified';
+    const located = after.filter((p) => p.distanceMeters != null);
+    if (!located.length) {
+      throw new HttpException(
+        'Your "After" photo has no location. Upload it again on site with location turned on, so we can confirm it was taken at the problem\'s spot.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const nearest = Math.min(...located.map((p) => p.distanceMeters));
+    throw new HttpException(
+      `Your "After" photo was taken ${nearest} m from the reported spot. It must be within ${PROOF_RADIUS_M} m. Take it on site.`,
+      HttpStatus.BAD_REQUEST,
+    );
   }
 
   // ── Add Comment
@@ -349,6 +472,16 @@ export class FieldEngineerService {
     }
 
     const previousJob = assignment.status;
+    const linked = assignment.complaintId
+      ? await this.citizenComplaintRepository.findOneBy({
+          complaintId: assignment.complaintId,
+        })
+      : null;
+    // No "Resolved" without photo proof of the repair
+    const proof =
+      dto.status === 'Resolved' && previousJob !== 'Resolved'
+        ? await this.requireRepairProof(assignmentId, linked)
+        : null;
     assignment.status = dto.status;
     await this.assignmentRepository.save(assignment);
 
@@ -371,6 +504,10 @@ export class FieldEngineerService {
           resolvedAt:
             complaintStatus === 'Resolved'
               ? (complaint?.resolvedAt ?? new Date())
+              : null,
+          repairProof:
+            complaintStatus === 'Resolved'
+              ? (proof ?? complaint?.repairProof ?? null)
               : null,
         },
       );

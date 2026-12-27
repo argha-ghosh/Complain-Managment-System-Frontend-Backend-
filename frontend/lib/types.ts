@@ -34,6 +34,19 @@ export type CitizenComplaint = {
     aiSummary?: string | null;
     /** Last time the overdue check raised its priority */
     escalatedAt?: string | null;
+    /** Looks like an earlier report: same photo, or pinned right next to it */
+    duplicateOfId?: number | null;
+    duplicateReason?: "photo" | "nearby" | null;
+    /** An officer folded this report into another one */
+    mergedIntoId?: number | null;
+    /** How "Resolved" was earned */
+    repairProof?: "verified" | "no_pin" | "officer_closed" | null;
+    /** Times the reporter said the repair didn't work */
+    reopenCount?: number;
+    reopenedAt?: string | null;
+    reopenReason?: string | null;
+    /** Only on /citizen/nearby results */
+    distanceMeters?: number;
     createdAt: string;
     updatedAt: string;
 };
@@ -50,7 +63,7 @@ export function isOverdue(c: Pick<CitizenComplaint, "dueDate" | "status">): bool
 export type TimelineEvent = {
     id: number;
     complaintId: number;
-    type: "created" | "status" | "assigned" | "priority" | "note" | "photo" | "feedback" | "escalated" | "ai";
+    type: "created" | "status" | "assigned" | "priority" | "note" | "photo" | "feedback" | "escalated" | "ai" | "duplicate" | "reopened";
     message: string;
     actorRole?: "citizen" | "zone_officer" | "field_engineer" | "admin" | null;
     actorName?: string | null;
@@ -85,10 +98,13 @@ export type Transparency = {
     medianFixHours: number | null;
     onTimeRate: number | null;
     meToo: number;
+    reopened: number;
+    merged: number;
+    verifiedRate: number | null;
     averageRating: number | null;
     ratings: number;
     byMonth: { month: string; created: number; resolved: number }[];
-    byZone: { corporation: string; zone: string; total: number; resolved: number; open: number; overdue: number; resolutionRate: number | null; averageFixHours: number | null }[];
+    byZone: { corporation: string; zone: string; total: number; resolved: number; open: number; overdue: number; resolutionRate: number | null; averageFixHours: number | null; reopened: number }[];
     byCategory: { category: string; count: number }[];
     updatedAt: string;
 };
@@ -126,7 +142,17 @@ export type Engineer = {
     assignments?: Assignment[];
 };
 
-export type RepairPhoto = { photoId: number; imageUrl: string; caption?: string | null; uploadedAt?: string };
+export type PhotoKind = "before" | "progress" | "after";
+export type RepairPhoto = {
+    photoId: number;
+    imageUrl: string;
+    caption?: string | null;
+    uploadedAt?: string;
+    kind?: PhotoKind;
+    /** Metres from the complaint's pin, when both have a location */
+    distanceMeters?: number | null;
+    locationSource?: "photo" | "device" | null;
+};
 export type EngineerComment = { commentId: number; comment: string; engineerId?: number; createdAt?: string };
 
 export type Assignment = {

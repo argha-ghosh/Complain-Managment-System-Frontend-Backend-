@@ -78,6 +78,36 @@ export class CitizenComplaintEntity {
   @Column({ type: 'text', nullable: true })
   aiSummary?: string | null;
 
+  // ── Duplicate reports
+  // Fingerprint of the problem photo (see common/photo-hash.ts)
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  imageHash?: string | null;
+
+  // Set when the report looks like an existing one; an officer confirms or clears it
+  @Column({ type: 'integer', nullable: true })
+  duplicateOfId?: number | null;
+
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  duplicateReason?: string | null; // photo | nearby
+
+  // Set when an officer merged this report into another one
+  @Column({ type: 'integer', nullable: true })
+  mergedIntoId?: number | null;
+
+  // ── Repair proof and reopening
+  // How the Resolved status was earned: verified | no_pin | officer_closed
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  repairProof?: string | null;
+
+  @Column({ type: 'integer', default: 0 })
+  reopenCount?: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  reopenedAt?: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  reopenReason?: string | null;
+
   @OneToMany(() => ComplaintUpvoteEntity, (u) => u.complaint)
   upvotes?: ComplaintUpvoteEntity[];
 

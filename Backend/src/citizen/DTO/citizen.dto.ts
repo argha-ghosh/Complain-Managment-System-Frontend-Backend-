@@ -12,6 +12,7 @@ import {
   IsDateString,
   ValidateIf,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -166,4 +167,20 @@ export class AiAssistDto {
   @IsString()
   @MaxLength(50)
   ward?: string;
+}
+
+export class MergeComplaintDto {
+  @Type(() => Number)
+  @IsInt({ message: 'Give the number of the original report' })
+  @Min(1)
+  intoId!: number;
+}
+
+export class ReopenComplaintDto {
+  @IsString()
+  @MinLength(10, {
+    message: "Tell us what's still wrong (at least 10 characters)",
+  })
+  @MaxLength(1000)
+  reason!: string;
 }

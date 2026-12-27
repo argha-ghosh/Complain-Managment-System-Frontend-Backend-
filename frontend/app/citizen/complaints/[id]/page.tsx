@@ -6,7 +6,9 @@ import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import type { CitizenComplaint } from "@/lib/types";
 import ComplaintDetails from "@/components/ComplaintDetails";
-import { ArrowLeft, History, QrCode, Send, Star, Undo2 } from "lucide-react";
+import { ArrowLeft, History, QrCode, RotateCcw, Send, Star, Undo2 } from "lucide-react";
+import { useSessionUser } from "@/lib/useSession";
+import { REOPEN_WINDOW_DAYS } from "@/lib/photoLocation";
 import Timeline from "@/components/Timeline";
 import { toast } from "@/components/feedback";
 import { Alert, Button, Card, CardTitle, EmptyState, Field, PageShell, TextArea } from "@/components/ui";
@@ -135,6 +137,8 @@ export default function CitizenComplaintPage() {
                             </Card>
                         )}
 
+                        <ReopenCard complaint={complaint} onDone={() => { load(); setHistoryKey((k) => k + 1); }} />
+
                         <ComplaintChat complaintId={complaint.complaintId} closed={complaint.status === "Rejected"} />
 
                         <Card className="sm:!p-8">
@@ -145,5 +149,73 @@ export default function CitizenComplaintPage() {
                 )}
             </div>
         </PageShell>
+    );
+}
+
+const MAX_REOPENS = 2;
+
+/** "Still not fixed?" — the reporter can send a repair back within a week */
+function ReopenCard({ complaint, onDone }: { complaint: CitizenComplaint; onDone: () => void }) {
+    const me = useSessionUser();
+    const [open, setOpen] = useState(false);
+    const [reason, setReason] = useState("");
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+    // Read the clock once, when the card first shows
+    const [now] = useState(Date.now);
+
+    if (complaint.status !== "Resolved" || !complaint.resolvedAt) return null;
+    if (!me || me.id !== complaint.citizenId) return null;
+    const daysLeft = REOPEN_WINDOW_DAYS - (now - new Date(complaint.resolvedAt).getTime()) / 86_400_000;
+    if (daysLeft <= 0 || (complaint.reopenCount ?? 0) >= MAX_REOPENS) return null;
+
+    function submit(e: SyntheticEvent<HTMLFormElement>) {
+        e.preventDefault();
+        setError("");
+        if (reason.trim().length < 10) {
+            setError("Tell us what's still wrong (at least 10 characters).");
+            return;
+        }
+        setBusy(true);
+        api.post(`/citizen/complaint/${complaint.complaintId}/reopen`, { reason: reason.trim() })
+            .then(() => {
+                toast.success("Reopened. The engineer and officer have been told.");
+                setOpen(false);
+                setReason("");
+                onDone();
+            })
+            .catch((err) => setError(apiErrorMessage(err, "Could not reopen the report.")))
+            .finally(() => setBusy(false));
+    }
+
+    const left = Math.ceil(daysLeft);
+    return (
+        <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 className="font-semibold text-slate-900">Still not fixed?</h2>
+                    <p className="text-sm text-slate-500">
+                        If the problem is still there or came back, send it back to the repair team. You can do this for {left} more day{left === 1 ? "" : "s"}.
+                    </p>
+                </div>
+                {!open && (
+                    <Button variant="secondary" onClick={() => setOpen(true)}>
+                        <RotateCcw /> It&apos;s not fixed
+                    </Button>
+                )}
+            </div>
+            {open && (
+                <form onSubmit={submit} className="mt-4 space-y-3">
+                    <Field label="What's still wrong?">
+                        <TextArea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. The pothole was filled with loose gravel and it's back after one day of rain." maxLength={1000} />
+                    </Field>
+                    <Alert kind="error">{error}</Alert>
+                    <div className="flex flex-wrap gap-2">
+                        <Button type="submit" variant="danger" loading={busy}>{!busy && <RotateCcw />} Reopen the report</Button>
+                        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+                    </div>
+                </form>
+            )}
+        </Card>
     );
 }

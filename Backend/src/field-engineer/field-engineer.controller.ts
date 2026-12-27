@@ -18,6 +18,10 @@ import {
 import { Request } from 'express';
 import { actorFromPassport } from '../activity/any-user.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { promises as fs } from 'fs';
+import { photoHash } from '../common/photo-hash';
+import { validPoint } from '../common/geo';
+import type { PhotoMeta } from './field-engineer.service';
 import { AuthGuard } from '@nestjs/passport';
 import { diskStorage, MulterError } from 'multer';
 import { FieldEngineerService } from './field-engineer.service';
@@ -158,21 +162,47 @@ export class FieldEngineerController {
     @UploadedFile() file: Express.Multer.File,
     @Req() req: EngineerRequest,
     @Body('caption') caption?: string,
+    @Body('kind') kind?: string,
+    @Body('latitude') latitude?: string,
+    @Body('longitude') longitude?: string,
+    @Body('locationSource') locationSource?: string,
   ): Promise<object> {
-    await this.fieldEngineerService.assertOwnAssignment(
-      assignmentId,
-      Number(req.user.id),
-    );
-    if (!file) {
-      throw new HttpException('Image file is required', HttpStatus.BAD_REQUEST);
+    try {
+      await this.fieldEngineerService.assertOwnAssignment(
+        assignmentId,
+        Number(req.user.id),
+      );
+      if (!file) {
+        throw new HttpException(
+          'Image file is required',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      await cleanUploadedImage(file);
+      const point = validPoint(latitude, longitude);
+      const meta: PhotoMeta = {
+        kind:
+          kind === 'before' || kind === 'after' ? kind : ('progress' as const),
+        hash: await photoHash(file.path),
+        location: point
+          ? {
+              ...point,
+              source: locationSource === 'photo' ? 'photo' : 'device',
+            }
+          : null,
+      };
+      const imageUrl = `uploads/repairs/${file.filename}`;
+      return await this.fieldEngineerService.uploadRepairPhoto(
+        assignmentId,
+        imageUrl,
+        caption?.slice(0, 200),
+        meta,
+      );
+    } catch (err) {
+      // Don't keep files from rejected uploads
+      if (file?.path) await fs.rm(file.path, { force: true });
+      throw err;
     }
-    await cleanUploadedImage(file);
-    const imageUrl = `uploads/repairs/${file.filename}`;
-    return await this.fieldEngineerService.uploadRepairPhoto(
-      assignmentId,
-      imageUrl,
-      caption,
-    );
   }
 
   @UseGuards(FieldEngineerAuthGuard)

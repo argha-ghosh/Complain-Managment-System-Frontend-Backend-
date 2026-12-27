@@ -23,6 +23,20 @@ import { AccountService } from '../account/account.service';
 import { AuditService } from '../account/audit.service';
 import { AiService } from '../ai/ai.service';
 import { defaultDueDate, defaultDueDateFrom } from './priority';
+import { SAME_PHOTO_MAX_DISTANCE, hashDistance } from '../common/photo-hash';
+import {
+  DUPLICATE_RADIUS_M,
+  MAX_REOPENS,
+  NEARBY_RADIUS_M,
+  PROOF_RADIUS_M,
+  REOPEN_WINDOW_DAYS,
+  metresBetween,
+  metresToLatDegrees,
+  metresToLngDegrees,
+} from '../common/geo';
+
+const CLOSED = ['Resolved', 'Rejected'];
+const PRIORITY_RANK = ['Low', 'Medium', 'High', 'Urgent'];
 
 @Injectable()
 export class CitizenService {
@@ -178,6 +192,7 @@ export class CitizenService {
   async createComplaint(
     dto: CreateCitizenComplaintDto,
     imageUrl?: string,
+    imageHash?: string | null,
   ): Promise<CitizenComplaintEntity> {
     // Validate citizen exists if citizenId provided
     if (dto.citizenId) {
@@ -207,10 +222,31 @@ export class CitizenService {
       // Every report gets a target date; AI triage or staff may change it
       priority: 'Medium',
       dueDate: defaultDueDate('Medium'),
+      imageHash: imageHash ?? null,
     });
+
+    // Same photo as another report, or pinned right next to an open one?
+    const duplicate = await this.findLikelyDuplicate(
+      imageHash ?? null,
+      dto.latitude ?? null,
+      dto.longitude ?? null,
+    );
+    if (duplicate) {
+      complaint.duplicateOfId = duplicate.id;
+      complaint.duplicateReason = duplicate.reason;
+    }
 
     const saved = await this.complaintRepository.save(complaint);
     const id = saved.complaintId;
+    if (duplicate) {
+      await this.activity.log(
+        id,
+        'duplicate',
+        duplicate.reason === 'photo'
+          ? `Possible duplicate of #${duplicate.id}: the photo matches that report`
+          : `Possible duplicate of #${duplicate.id}: pinned ${duplicate.metres} m from it`,
+      );
+    }
     const citizen: Actor | null = dto.citizenId
       ? { role: 'citizen', id: dto.citizenId }
       : null;
@@ -235,6 +271,283 @@ export class CitizenService {
     // Category, priority and a summary for staff (runs in the background)
     void this.ai.triageComplaint(id);
     return saved;
+  }
+
+  // ── Duplicate reports
+
+  /** An earlier report with the same photo, or an open one pinned within a few metres. */
+  private async findLikelyDuplicate(
+    imageHash: string | null,
+    lat: number | null,
+    lng: number | null,
+  ): Promise<{
+    id: number;
+    reason: 'photo' | 'nearby';
+    metres?: number;
+  } | null> {
+    if (imageHash) {
+      const rows = await this.db.query<
+        { complaintId: number; imageHash: string }[]
+      >(
+        `SELECT "complaintId", "imageHash" FROM citizen_complaint
+         WHERE "imageHash" IS NOT NULL AND "mergedIntoId" IS NULL
+         ORDER BY "complaintId"`,
+      );
+      const match = rows.find(
+        (r) => hashDistance(r.imageHash, imageHash) <= SAME_PHOTO_MAX_DISTANCE,
+      );
+      if (match) return { id: match.complaintId, reason: 'photo' };
+    }
+    if (lat != null && lng != null) {
+      const [nearest] = await this.nearby(lat, lng, DUPLICATE_RADIUS_M);
+      if (nearest)
+        return {
+          id: nearest.complaintId,
+          reason: 'nearby',
+          metres: nearest.distanceMeters,
+        };
+    }
+    return null;
+  }
+
+  /** Open reports within `radius` metres of a point, nearest first. Public: no personal data. */
+  async nearby(lat: number, lng: number, radius = NEARBY_RADIUS_M) {
+    const r = Math.min(Math.max(radius, 10), 1000);
+    const dLat = metresToLatDegrees(r);
+    const dLng = metresToLngDegrees(r, lat);
+    const candidates = await this.complaintQuery()
+      .select([
+        'c.complaintId',
+        'c.title',
+        'c.status',
+        'c.corporation',
+        'c.zone',
+        'c.ward',
+        'c.latitude',
+        'c.longitude',
+        'c.imageUrl',
+        'c.priority',
+        'c.createdAt',
+      ])
+      .where('c.latitude BETWEEN :minLat AND :maxLat', {
+        minLat: lat - dLat,
+        maxLat: lat + dLat,
+      })
+      .andWhere('c.longitude BETWEEN :minLng AND :maxLng', {
+        minLng: lng - dLng,
+        maxLng: lng + dLng,
+      })
+      .andWhere('c.status NOT IN (:...closed)', { closed: CLOSED })
+      .andWhere('c.mergedIntoId IS NULL')
+      .take(200)
+      .getMany();
+    return candidates
+      .map((c) =>
+        Object.assign(c, {
+          distanceMeters: Math.round(
+            metresBetween(lat, lng, c.latitude, c.longitude),
+          ),
+        }),
+      )
+      .filter((c) => c.distanceMeters <= r)
+      .sort((a, b) => a.distanceMeters - b.distanceMeters)
+      .slice(0, 10);
+  }
+
+  /** Officer: not a duplicate after all. */
+  async clearDuplicate(complaintId: number, actor?: Actor | null) {
+    const complaint = await this.mustFind(complaintId);
+    if (complaint.duplicateOfId == null) return { message: 'Nothing to clear' };
+    const was = complaint.duplicateOfId;
+    complaint.duplicateOfId = null;
+    complaint.duplicateReason = null;
+    await this.complaintRepository.save(complaint);
+    await this.activity.log(
+      complaintId,
+      'duplicate',
+      `Checked: not a duplicate of #${was}`,
+      actor,
+    );
+    return { message: 'Marked as not a duplicate' };
+  }
+
+  /**
+   * Officer: fold this report into an existing one. It is closed, its reporter is
+   * counted as "me too" on the original and told where to follow it.
+   */
+  async mergeComplaint(
+    complaintId: number,
+    intoId: number,
+    actor?: Actor | null,
+  ) {
+    if (complaintId === intoId) {
+      throw new HttpException(
+        'A report cannot be merged into itself',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const complaint = await this.mustFind(complaintId);
+    let target = await this.mustFind(intoId);
+    // Follow a chain (merged into a report that was itself merged)
+    for (let hops = 0; target.mergedIntoId != null && hops < 5; hops++) {
+      target = await this.mustFind(target.mergedIntoId);
+    }
+    if (target.complaintId === complaintId) {
+      throw new HttpException(
+        'Those reports are already merged the other way round',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (complaint.mergedIntoId != null) {
+      throw new HttpException(
+        `This report was already merged into #${complaint.mergedIntoId}`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const targetId = target.complaintId;
+    complaint.mergedIntoId = targetId;
+    complaint.duplicateOfId = targetId;
+    complaint.status = 'Rejected';
+    complaint.resolvedAt = null;
+    await this.complaintRepository.save(complaint);
+
+    // The reporter now counts as someone affected by the original problem
+    const reporter = complaint.citizenId;
+    if (reporter != null && reporter !== target.citizenId) {
+      const already = await this.upvoteRepository.findOneBy({
+        complaintId: targetId,
+        citizenId: reporter,
+      });
+      if (!already)
+        await this.upvoteRepository.insert({
+          complaintId: targetId,
+          citizenId: reporter,
+        });
+    }
+    await this.activity.log(
+      complaintId,
+      'duplicate',
+      `Merged into #${targetId}, which reports the same problem`,
+      actor,
+    );
+    await this.activity.log(
+      targetId,
+      'duplicate',
+      `Report #${complaintId} was merged into this one`,
+      actor,
+    );
+    await this.activity.notify(
+      'citizen',
+      reporter,
+      `Report #${complaintId} joined #${targetId}`,
+      `Someone had already reported "${target.title}". We added you to that report, so you'll get its updates. Nothing else to do.`,
+      complaintLink.citizen(targetId),
+    );
+    return { message: `Merged into #${targetId}`, mergedIntoId: targetId };
+  }
+
+  // ── Reopening a repair that didn't work
+
+  async reopenComplaint(
+    complaintId: number,
+    citizenId: number,
+    reason: string,
+  ) {
+    const complaint = await this.assertOwnComplaint(complaintId, citizenId);
+    if (complaint.status !== 'Resolved' || !complaint.resolvedAt) {
+      throw new HttpException(
+        'Only a resolved report can be reopened',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const ageDays =
+      (Date.now() - new Date(complaint.resolvedAt).getTime()) / 86_400_000;
+    if (ageDays > REOPEN_WINDOW_DAYS) {
+      throw new HttpException(
+        `Reports can be reopened for ${REOPEN_WINDOW_DAYS} days after the repair. Please file a new report instead.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if ((complaint.reopenCount ?? 0) >= MAX_REOPENS) {
+      throw new HttpException(
+        `This report has already been reopened ${MAX_REOPENS} times. Please file a new report so it gets a fresh review.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const text = reason.trim();
+    if (text.length < 10) {
+      throw new HttpException(
+        "Tell us what's still wrong (at least 10 characters)",
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    complaint.status = 'In Progress';
+    complaint.resolvedAt = null;
+    complaint.repairProof = null;
+    complaint.reopenCount = (complaint.reopenCount ?? 0) + 1;
+    complaint.reopenedAt = new Date();
+    complaint.reopenReason = text.slice(0, 1000);
+    // A failed repair jumps the queue
+    if (
+      PRIORITY_RANK.indexOf(complaint.priority ?? 'Medium') <
+      PRIORITY_RANK.indexOf('High')
+    ) {
+      complaint.priority = 'High';
+      complaint.dueDate = defaultDueDate('High');
+    }
+    complaint.escalatedAt = null;
+    complaint.dueReminderAt = null;
+    await this.complaintRepository.save(complaint);
+
+    // The old rating was for a repair that didn't hold
+    await this.feedbackRepository.delete({ complaintId });
+
+    // Send the job back to whoever did it
+    const jobs = await this.db.query<
+      { engineerId: number; assignmentId: number }[]
+    >(
+      'SELECT "engineerId", "assignmentId" FROM engineer_assignment WHERE "complaintId" = $1',
+      [complaintId],
+    );
+    await this.db.query(
+      `UPDATE engineer_assignment SET status = 'In Progress', "updatedAt" = now()
+       WHERE "complaintId" = $1`,
+      [complaintId],
+    );
+
+    await this.activity.log(
+      complaintId,
+      'reopened',
+      `Reopened by the citizen: "${complaint.reopenReason}"`,
+      { role: 'citizen', id: citizenId },
+    );
+    for (const job of jobs) {
+      await this.activity.notify(
+        'field_engineer',
+        job.engineerId,
+        `Job reopened: #${complaintId} is not fixed`,
+        `The citizen says: "${complaint.reopenReason}"`,
+        `/field-engineer/assignments/${job.assignmentId}`,
+      );
+    }
+    await this.activity.notifyStaff(
+      `Report #${complaintId} reopened`,
+      `${complaint.title}: the citizen says it is not fixed`,
+      complaintId,
+    );
+    return { message: 'Reopened. The team has been told it is not fixed.' };
+  }
+
+  private async mustFind(complaintId: number) {
+    const complaint = await this.complaintRepository.findOneBy({ complaintId });
+    if (!complaint) {
+      throw new HttpException(
+        `Complaint with ID ${complaintId} not found`,
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    return complaint;
   }
 
   // ── Step 5: Track Complaint by ID
@@ -346,6 +659,18 @@ export class CitizenService {
     complaint.status = dto.status;
     complaint.resolvedAt =
       dto.status === 'Resolved' ? (complaint.resolvedAt ?? new Date()) : null;
+    if (dto.status !== 'Resolved') complaint.repairProof = null;
+    else if (previous !== 'Resolved') {
+      // Closed from the office: say so unless an engineer already proved the repair
+      const proof = await this.db.query<{ n: number }[]>(
+        `SELECT COUNT(*)::int AS n FROM repair_photo p
+         JOIN engineer_assignment a ON a."assignmentId" = p."assignmentId"
+         WHERE a."complaintId" = $1 AND p.kind = 'after'
+           AND p."distanceMeters" IS NOT NULL AND p."distanceMeters" <= $2`,
+        [complaintId, PROOF_RADIUS_M],
+      );
+      complaint.repairProof = proof[0]?.n ? 'verified' : 'officer_closed';
+    }
     await this.complaintRepository.save(complaint);
     if (previous !== dto.status) {
       await this.activity.log(
@@ -762,7 +1087,10 @@ export class CitizenService {
             FILTER (WHERE "resolvedAt" IS NOT NULL) AS "medianHours",
           COUNT(*) FILTER (WHERE "resolvedAt" IS NOT NULL AND "dueDate" IS NOT NULL) AS "withDeadline",
           COUNT(*) FILTER (WHERE "resolvedAt" IS NOT NULL AND "dueDate" IS NOT NULL AND "resolvedAt"::date <= "dueDate") AS "onTime",
-          (SELECT COUNT(*) FROM complaint_upvote) AS "meToo"
+          (SELECT COUNT(*) FROM complaint_upvote) AS "meToo",
+          COUNT(*) FILTER (WHERE "reopenCount" > 0) AS reopened,
+          COUNT(*) FILTER (WHERE "mergedIntoId" IS NOT NULL) AS merged,
+          COUNT(*) FILTER (WHERE status = 'Resolved' AND "repairProof" = 'verified') AS "verifiedRepairs"
         FROM citizen_complaint`),
       this.db.query<{ month: string; created: string; resolved: string }[]>(`
         WITH months AS (
@@ -778,7 +1106,8 @@ export class CitizenService {
           COUNT(*) FILTER (WHERE status = 'Rejected') AS rejected,
           COUNT(*) FILTER (WHERE status IN ('Pending','In Progress')) AS open,
           COUNT(*) FILTER (WHERE status IN ('Pending','In Progress') AND "dueDate" < CURRENT_DATE) AS overdue,
-          AVG(EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 3600) FILTER (WHERE "resolvedAt" IS NOT NULL) AS "avgHours"
+          AVG(EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 3600) FILTER (WHERE "resolvedAt" IS NOT NULL) AS "avgHours",
+          COUNT(*) FILTER (WHERE "reopenCount" > 0) AS reopened
         FROM citizen_complaint GROUP BY corporation, zone ORDER BY corporation, zone`),
       this.db.query<{ category: string | null; count: string }[]>(`
         SELECT category, COUNT(*) AS count FROM citizen_complaint GROUP BY category ORDER BY count DESC`),
@@ -803,6 +1132,14 @@ export class CitizenService {
           ? Math.round((n(t.onTime) / n(t.withDeadline)) * 1000) / 10
           : null,
       meToo: n(t.meToo),
+      // Repairs the reporter said didn't work, and duplicates folded into one report
+      reopened: n(t.reopened),
+      merged: n(t.merged),
+      // Share of resolved reports closed with an on-site "after" photo
+      verifiedRate:
+        n(t.resolved) > 0
+          ? Math.round((n(t.verifiedRepairs) / n(t.resolved)) * 1000) / 10
+          : null,
       averageRating: round1(rating[0]?.avg),
       ratings: n(rating[0]?.count),
       byMonth: byMonth.map((r) => ({
@@ -824,6 +1161,7 @@ export class CitizenService {
               ? Math.round((n(z.resolved) / zDecided) * 1000) / 10
               : null,
           averageFixHours: round1(z.avgHours),
+          reopened: n(z.reopened),
         };
       }),
       byCategory: byCategory.map((c) => ({

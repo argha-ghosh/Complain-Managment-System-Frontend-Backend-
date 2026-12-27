@@ -129,12 +129,12 @@ export default function Navbar() {
                         </>
                     ) : (
                         <>
-                            <Link href="/register" className="h-9 px-3 inline-flex items-center rounded-md text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+                            <Link href="/register" className="h-9 px-3 whitespace-nowrap inline-flex items-center rounded-md text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors">
                                 {t("Sign up")}
                             </Link>
                             <Link
                                 href="/login"
-                                className="h-9 px-4 inline-flex items-center rounded-md text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors"
+                                className="h-9 px-4 whitespace-nowrap inline-flex items-center rounded-md text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors"
                             >
                                 {t("Log in")}
                             </Link>

@@ -6,8 +6,8 @@
              slate-* gets the paper-and-ink look without touching its classes
    accent  = road-marking amber, used sparingly                              */
 @theme {
-  --font-sans: var(--font-public), var(--font-bengali), ui-sans-serif, system-ui, "Segoe UI", "Nirmala UI", sans-serif;
-  --font-display: var(--font-serif), var(--font-bengali), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-body), var(--font-bengali), ui-sans-serif, system-ui, "Segoe UI", "Nirmala UI", sans-serif;
+  --font-display: var(--font-heading), var(--font-bengali), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
 
   --color-surface: #ffffff;
   --color-brand-50: #eef6f1;

@@ -6,7 +6,7 @@ import { PRIORITIES, isOverdue, type Assignment, type CitizenComplaint, type Eng
 import { downloadCsv, printPdf, type Column } from "@/lib/export";
 import {
     AlarmClock, CalendarDays, ChevronDown, FileDown, FileSpreadsheet, Flag, HardHat, History, MapPin, Navigation,
-    RefreshCw, Search, SearchX, UserRound, Users,
+    RefreshCw, Search, SearchX, UserRound, Users, Copy, GitMerge, RotateCcw, ShieldAlert, ShieldCheck,
 } from "lucide-react";
 import { Alert, Avatar, Badge, Button, Card, EmptyState, Input, Select, Stars, StatusBadge, Tabs, formatDate, formatDay } from "@/components/ui";
 import Timeline from "@/components/Timeline";
@@ -52,6 +52,8 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
     const [filter, setFilter] = useState("All");
     const [priorityFilter, setPriorityFilter] = useState("");
     const [overdueOnly, setOverdueOnly] = useState(false);
+    const [dupOnly, setDupOnly] = useState(false);
+    const [reopenOnly, setReopenOnly] = useState(false);
     const [sort, setSort] = useState<Sort>("newest");
     const [search, setSearch] = useState("");
     const [error, setError] = useState("");
@@ -111,6 +113,8 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
             if (filter !== "All" && c.status !== filter) return false;
             if (priorityFilter && (c.priority ?? "Medium") !== priorityFilter) return false;
             if (overdueOnly && !isOverdue(c)) return false;
+            if (dupOnly && !needsDuplicateCheck(c)) return false;
+            if (reopenOnly && !c.reopenCount) return false;
             if (!q) return true;
             return [c.title, c.description, c.corporation, c.zone, c.ward, c.citizen?.name, String(c.complaintId)].some((v) => v?.toLowerCase().includes(q));
         });
@@ -123,9 +127,11 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
             affected: (a, b) => (b.upvoteCount ?? 0) - (a.upvoteCount ?? 0),
         };
         return [...list].sort(sorters[sort]);
-    }, [complaints, filter, priorityFilter, overdueOnly, search, sort]);
+    }, [complaints, filter, priorityFilter, overdueOnly, dupOnly, reopenOnly, search, sort]);
 
     const overdueCount = useMemo(() => (complaints ?? []).filter(isOverdue).length, [complaints]);
+    const dupCount = useMemo(() => (complaints ?? []).filter(needsDuplicateCheck).length, [complaints]);
+    const reopenCount = useMemo(() => (complaints ?? []).filter((c) => c.reopenCount && c.status !== "Resolved" && c.status !== "Rejected").length, [complaints]);
 
     function run(action: Promise<unknown>, done: string) {
         setError("");
@@ -144,6 +150,15 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
         const status = statusDraft[c.complaintId];
         if (!status || status === c.status) return;
         run(api.patch(`/citizen/complaint/status/${c.complaintId}`, { status }), `Complaint #${c.complaintId} is now "${status}".`);
+    }
+
+    function merge(c: CitizenComplaint, intoId: number) {
+        if (!window.confirm(`Join report #${c.complaintId} into #${intoId}? It will be closed, and its reporter will follow #${intoId} instead.`)) return;
+        run(api.post(`/citizen/complaint/${c.complaintId}/merge`, { intoId }), `Report #${c.complaintId} was joined into #${intoId}.`);
+    }
+
+    function notDuplicate(c: CitizenComplaint) {
+        run(api.post(`/citizen/complaint/${c.complaintId}/not-duplicate`), `Report #${c.complaintId} is kept as its own report.`);
     }
 
     function saveTriage(c: CitizenComplaint) {
@@ -228,6 +243,8 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                         <AlarmClock className="w-4 h-4" /> Overdue
                         <span className={`rounded-full px-1.5 text-xs tabular-nums ${overdueOnly ? "bg-white/20" : "bg-red-50 text-red-700"}`}>{overdueCount}</span>
                     </button>
+                    <FilterToggle on={dupOnly} onClick={() => setDupOnly((o) => !o)} count={dupCount} icon={<Copy className="w-4 h-4" />} label="Possible duplicates" />
+                    <FilterToggle on={reopenOnly} onClick={() => setReopenOnly((o) => !o)} count={reopenCount} icon={<RotateCcw className="w-4 h-4" />} label="Reopened" />
                     <div className="ml-auto flex flex-wrap gap-2">
                         <Button variant="secondary" onClick={() => exportRows("csv")} className="h-10" title="Download the filtered list as a spreadsheet">
                             <FileSpreadsheet /> CSV
@@ -308,6 +325,43 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                                     )}
                                 </div>
                                 <p className="mt-3 text-sm text-slate-700 whitespace-pre-line line-clamp-3">{c.description}</p>
+                                {needsDuplicateCheck(c) && (
+                                    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                                        <Copy className="w-4 h-4 shrink-0" />
+                                        <p className="flex-1 min-w-48">
+                                            Possibly the same as <b>#{c.duplicateOfId}</b>
+                                            {c.duplicateReason === "photo" ? ": the photo matches that report." : ": pinned a few metres from it."}
+                                        </p>
+                                        <div className="flex gap-2">
+                                            <Button variant="secondary" className="h-9" disabled={busy} onClick={() => merge(c, c.duplicateOfId!)}>
+                                                <GitMerge /> Join into #{c.duplicateOfId}
+                                            </Button>
+                                            <Button variant="ghost" className="h-9" disabled={busy} onClick={() => notDuplicate(c)}>
+                                                Not the same
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
+                                {c.mergedIntoId && (
+                                    <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-slate-600">
+                                        <GitMerge className="w-4 h-4" /> Joined into #{c.mergedIntoId}
+                                    </p>
+                                )}
+                                {(c.reopenCount ?? 0) > 0 && (
+                                    <p className="mt-3 flex items-start gap-1.5 text-sm text-red-700">
+                                        <RotateCcw className="w-4 h-4 mt-0.5 shrink-0" />
+                                        <span>
+                                            <b>Reopened{c.reopenCount! > 1 ? ` ${c.reopenCount} times` : ""}</b>
+                                            {c.reopenReason ? <>: &ldquo;{c.reopenReason}&rdquo;</> : null}
+                                        </span>
+                                    </p>
+                                )}
+                                {c.status === "Resolved" && c.repairProof && (
+                                    <p className={`mt-3 inline-flex items-center gap-1.5 text-sm ${c.repairProof === "officer_closed" ? "text-amber-800" : "text-brand-800"}`}>
+                                        {c.repairProof === "officer_closed" ? <ShieldAlert className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+                                        {c.repairProof === "verified" ? "Repair photo taken on site" : c.repairProof === "no_pin" ? "After photo (no pin to check)" : "Closed without an on-site photo"}
+                                    </p>
+                                )}
                                 {(c.category || c.aiSummary || c.escalatedAt) && (
                                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                                         {c.category && <Badge tone="sky">{c.category}</Badge>}
@@ -433,5 +487,26 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                 );
             })}
         </div>
+    );
+}
+
+/** Flagged as a likely duplicate and not yet checked by an officer */
+function needsDuplicateCheck(c: CitizenComplaint): boolean {
+    return c.duplicateOfId != null && c.mergedIntoId == null && c.status !== "Rejected";
+}
+
+function FilterToggle({ on, onClick, count, icon, label }: { on: boolean; onClick: () => void; count: number; icon: React.ReactNode; label: string }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={on}
+            className={`inline-flex items-center gap-1.5 h-10 px-3 rounded-md text-sm font-semibold border transition ${
+                on ? "bg-slate-900 text-white border-slate-900" : "bg-surface text-slate-700 border-slate-300 hover:border-slate-400"
+            }`}
+        >
+            {icon} {label}
+            <span className={`rounded px-1.5 text-xs tabular-nums ${on ? "bg-white/20" : "bg-slate-100 text-slate-700"}`}>{count}</span>
+        </button>
     );
 }

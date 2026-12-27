@@ -16,7 +16,9 @@ export type EventType =
   | 'photo'
   | 'feedback'
   | 'escalated'
-  | 'ai';
+  | 'ai'
+  | 'duplicate'
+  | 'reopened';
 
 // Timeline entry for a citizen complaint
 @Entity('complaint_event')

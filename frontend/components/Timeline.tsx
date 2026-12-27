@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlarmClockPlus, CheckCircle2, CircleDot, Flag, Sparkles, HardHat, ImageIcon, MessageSquareText, Star, type LucideIcon } from "lucide-react";
+import { AlarmClockPlus, Copy, RotateCcw, CheckCircle2, CircleDot, Flag, Sparkles, HardHat, ImageIcon, MessageSquareText, Star, type LucideIcon } from "lucide-react";
 import api, { apiErrorMessage } from "@/lib/api";
 import { ROLE_LABEL } from "@/lib/roles";
 import type { TimelineEvent } from "@/lib/types";
@@ -17,6 +17,8 @@ const LOOK: Record<TimelineEvent["type"], { Icon: LucideIcon; tone: string }> = 
     feedback: { Icon: Star, tone: "bg-amber-50 text-amber-500 ring-amber-200" },
     escalated: { Icon: AlarmClockPlus, tone: "bg-red-50 text-red-600 ring-red-200" },
     ai: { Icon: Sparkles, tone: "bg-violet-50 text-violet-600 ring-violet-200" },
+    duplicate: { Icon: Copy, tone: "bg-slate-100 text-slate-600 ring-slate-200" },
+    reopened: { Icon: RotateCcw, tone: "bg-red-50 text-red-600 ring-red-200" },
 };
 
 /** Who did what and when, oldest first. `refreshKey` reloads it after a change. */

@@ -88,7 +88,13 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
         if (!error.response) {
             return "Cannot reach the server. Is the backend running on " + API_URL + "?";
         }
-        const msg = (error.response.data as { message?: string | string[] })?.message;
+        const data = error.response.data as { message?: string | string[]; statusCode?: number } | undefined;
+        // Every NestJS error body carries statusCode. A 404 without it came from some
+        // other program listening on the backend's port, not from this backend.
+        if (error.response.status === 404 && (!data || typeof data !== "object" || data.statusCode === undefined)) {
+            return "Another program is answering at " + API_URL + " instead of this project's backend. Stop the other program using that port, then restart the backend.";
+        }
+        const msg = data?.message;
         if (Array.isArray(msg) && msg.length) return msg[0];
         if (typeof msg === "string" && msg) return msg;
     }

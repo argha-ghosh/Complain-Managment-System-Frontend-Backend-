@@ -35,7 +35,11 @@ import {
   CreateFeedbackDto,
   UpdatePriorityDto,
   AiAssistDto,
+  MergeComplaintDto,
+  ReopenComplaintDto,
 } from './DTO/citizen.dto';
+import { photoHash } from '../common/photo-hash';
+import { validPoint } from '../common/geo';
 import { actorFromPassport } from '../activity/any-user.guard';
 import { Audited, bodyField, param } from '../account/audited';
 import { AuthThrottle } from '../common/throttle';
@@ -137,7 +141,8 @@ export class CitizenController {
 
     await cleanUploadedImage(file);
     const imageUrl = file ? `uploads/complaints/${file.filename}` : undefined;
-    return await this.citizenService.createComplaint(dto, imageUrl);
+    const hash = file ? await photoHash(file.path) : null;
+    return await this.citizenService.createComplaint(dto, imageUrl, hash);
   }
 
   // ────────────────────────────────────────────────────────────────────────────
@@ -210,6 +215,56 @@ export class CitizenController {
       id,
       dto,
       actorFromPassport(req.user),
+    );
+  }
+
+  // POST /citizen/complaint/:id/merge  { intoId } — officer folds a duplicate into the original
+  @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
+  @Post('complaint/:id/merge')
+  @HttpCode(200)
+  @Audited('complaint_merged', param('complaint'), bodyField('intoId'))
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async merge(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: MergeComplaintDto,
+    @Req() req: StaffRequest,
+  ): Promise<object> {
+    return await this.citizenService.mergeComplaint(
+      id,
+      dto.intoId,
+      actorFromPassport(req.user),
+    );
+  }
+
+  // POST /citizen/complaint/:id/not-duplicate — officer clears the duplicate flag
+  @UseGuards(AuthGuard(['jwt', 'admin-jwt']))
+  @Post('complaint/:id/not-duplicate')
+  @HttpCode(200)
+  async notDuplicate(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: StaffRequest,
+  ): Promise<object> {
+    return await this.citizenService.clearDuplicate(
+      id,
+      actorFromPassport(req.user),
+    );
+  }
+
+  // POST /citizen/complaint/:id/reopen  { reason } — reporter says the repair didn't work
+  @UseGuards(CitizenAuthGuard)
+  @Post('complaint/:id/reopen')
+  @HttpCode(200)
+  @Audited('complaint_reopened', param('complaint'))
+  @UsePipes(new ValidationPipe())
+  async reopen(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ReopenComplaintDto,
+    @Req() req: CitizenRequest,
+  ): Promise<object> {
+    return await this.citizenService.reopenComplaint(
+      id,
+      Number(req.user.id),
+      dto.reason,
     );
   }
 
@@ -317,6 +372,28 @@ export class CitizenController {
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   async aiAssist(@Body() dto: AiAssistDto): Promise<object> {
     return await this.ai.assist(dto);
+  }
+
+  // GET /citizen/nearby?lat=&lng=&radius= — public; open reports close to a point
+  @Get('nearby')
+  async nearby(
+    @Query('lat') lat?: string,
+    @Query('lng') lng?: string,
+    @Query('radius') radius?: string,
+  ): Promise<object> {
+    const point = validPoint(lat, lng);
+    if (!point) {
+      throw new HttpException(
+        'lat and lng must be a valid position',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const r = Number(radius);
+    return await this.citizenService.nearby(
+      point.lat,
+      point.lng,
+      Number.isFinite(r) && r > 0 ? r : undefined,
+    );
   }
 
   // GET /citizen/map — public; pinned complaints, or every complaint in an area

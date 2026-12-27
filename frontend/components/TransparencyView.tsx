@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlarmClock, CheckCircle2, ClipboardList, Download, Hourglass, Star, Timer, Users } from "lucide-react";
+import { AlarmClock, CheckCircle2, ClipboardList, Download, Hourglass, RotateCcw, ShieldCheck, Star, Timer, Users } from "lucide-react";
 import type { Transparency } from "@/lib/types";
 import { BarList, ColumnChart, Legend, type Series } from "@/components/charts";
 import { Card, CardTitle, StatCard, Tabs } from "@/components/ui";
@@ -26,7 +26,7 @@ export function duration(hours: number | null) {
 
 const pct = (v: number | null) => (v == null ? "—" : `${v}%`);
 
-type SortKey = "zone" | "total" | "rate" | "time" | "overdue";
+type SortKey = "zone" | "total" | "rate" | "time" | "overdue" | "reopened";
 
 export default function TransparencyView({ data }: { data: Transparency }) {
     const [corp, setCorp] = useState("All");
@@ -41,6 +41,7 @@ export default function TransparencyView({ data }: { data: Transparency }) {
             rate: (a, b) => (b.resolutionRate ?? -1) - (a.resolutionRate ?? -1),
             time: (a, b) => (a.averageFixHours ?? Infinity) - (b.averageFixHours ?? Infinity),
             overdue: (a, b) => b.overdue - a.overdue,
+            reopened: (a, b) => b.reopened - a.reopened,
         };
         return [...list].sort(by[sort]);
     }, [data, corp, sort]);
@@ -67,6 +68,10 @@ export default function TransparencyView({ data }: { data: Transparency }) {
                 <StatCard label="“Me too” from neighbours" value={data.meToo} icon={<Users />} tone="sky" />
                 <StatCard label={`Repair rating · ${data.ratings} ratings`} value={data.averageRating != null ? `${data.averageRating} / 5` : "—"} icon={<Star />} tone="amber" />
             </div>
+            <div className="grid grid-cols-2 gap-4">
+                <StatCard label="Repairs proved with an on-site photo" value={pct(data.verifiedRate)} icon={<ShieldCheck />} tone="brand" />
+                <StatCard label="Reopened: the repair didn't hold" value={data.reopened} icon={<RotateCcw />} tone="amber" />
+            </div>
 
             <Card>
                 <CardTitle>Reported and fixed, month by month</CardTitle>
@@ -87,6 +92,7 @@ export default function TransparencyView({ data }: { data: Transparency }) {
                                 { header: "Fixed", value: (z) => z.resolved },
                                 { header: "Open", value: (z) => z.open },
                                 { header: "Overdue", value: (z) => z.overdue },
+                                { header: "Reopened", value: (z) => z.reopened },
                                 { header: "Fix rate %", value: (z) => z.resolutionRate },
                                 { header: "Average hours to fix", value: (z) => z.averageFixHours },
                             ])
@@ -108,6 +114,7 @@ export default function TransparencyView({ data }: { data: Transparency }) {
                                     {head("rate", "Fixed")}
                                     {head("time", "Avg. time to fix")}
                                     {head("overdue", "Overdue")}
+                                    {head("reopened", "Reopened")}
                                 </tr>
                             </thead>
                             <tbody>
@@ -122,7 +129,8 @@ export default function TransparencyView({ data }: { data: Transparency }) {
                                             {z.resolved} <span className="text-slate-400">({pct(z.resolutionRate)})</span>
                                         </td>
                                         <td className="py-2.5 px-2 text-right tabular-nums">{duration(z.averageFixHours)}</td>
-                                        <td className={`py-2.5 px-2 pr-6 text-right tabular-nums ${z.overdue ? "font-semibold text-red-600" : ""}`}>{z.overdue}</td>
+                                        <td className={`py-2.5 px-2 text-right tabular-nums ${z.overdue ? "font-semibold text-red-600" : ""}`}>{z.overdue}</td>
+                                        <td className={`py-2.5 px-2 pr-6 text-right tabular-nums ${z.reopened ? "font-semibold text-amber-700" : ""}`}>{z.reopened}</td>
                                     </tr>
                                 ))}
                             </tbody>

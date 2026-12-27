@@ -1,4 +1,5 @@
-import { CalendarClock, CalendarX2, CheckCircle2, Clock, ExternalLink, MapPin, RefreshCw, Users, Wrench, XCircle } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, CalendarX2, CheckCircle2, Clock, Copy, ExternalLink, MapPin, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Users, Wrench, XCircle } from "lucide-react";
 import { isOverdue, type CitizenComplaint } from "@/lib/types";
 import MiniMap from "@/components/MiniMap";
 import { uploadUrl } from "@/lib/api";
@@ -32,9 +33,18 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
 
             {/* Progress tracker */}
             {rejected ? (
-                <div className="flex items-center gap-3 rounded-xl bg-red-50 ring-1 ring-red-200 px-4 py-3 text-sm text-red-700">
-                    <XCircle className="w-5 h-5 shrink-0" /> This complaint was rejected by the city corporation.
-                </div>
+                complaint.mergedIntoId ? (
+                    <div className="flex items-center gap-3 rounded-md border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                        <Copy className="w-5 h-5 shrink-0 text-slate-500" />
+                        <p>
+                            Joined with <OtherReport id={complaint.mergedIntoId} />, which reports the same problem. Follow that report for updates.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="flex items-center gap-3 rounded-xl bg-red-50 ring-1 ring-red-200 px-4 py-3 text-sm text-red-700">
+                        <XCircle className="w-5 h-5 shrink-0" /> This complaint was rejected by the city corporation.
+                    </div>
+                )
             ) : (
                 <ol className="grid grid-cols-3">
                     {STEPS.map(({ status, label, Icon }, i) => {
@@ -58,6 +68,8 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
                     })}
                 </ol>
             )}
+
+            <ReportNotes complaint={complaint} />
 
             {(complaint.upvoteCount ?? 0) > 0 && (
                 <p className="flex items-center gap-2 text-sm font-semibold text-brand-800">
@@ -126,4 +138,59 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
             )}
         </div>
     );
+}
+
+/** Link to another report's public tracking page */
+function OtherReport({ id }: { id: number }) {
+    return (
+        <Link href={`/track?id=${id}`} className="font-semibold underline underline-offset-2">
+            report #{id}
+        </Link>
+    );
+}
+
+/** Duplicate, reopen and repair-proof notes that apply to this report */
+function ReportNotes({ complaint: c }: { complaint: CitizenComplaint }) {
+    const notes: React.ReactNode[] = [];
+    if (c.duplicateOfId && !c.mergedIntoId) {
+        notes.push(
+            <div key="dup" className="flex gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <Copy className="w-5 h-5 shrink-0" />
+                <p>
+                    Possibly the same problem as <OtherReport id={c.duplicateOfId} />
+                    {c.duplicateReason === "photo" ? ": the photo matches." : ": it was pinned only a few metres away."} An officer will check.
+                </p>
+            </div>,
+        );
+    }
+    if ((c.reopenCount ?? 0) > 0) {
+        notes.push(
+            <div key="reopen" className="flex gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                <RotateCcw className="w-5 h-5 shrink-0" />
+                <div>
+                    <p className="font-semibold">
+                        Reopened {c.reopenCount === 1 ? "once" : `${c.reopenCount} times`}: the reporter said the repair didn&apos;t work
+                        {c.reopenedAt ? ` (${formatDay(c.reopenedAt)})` : ""}
+                    </p>
+                    {c.reopenReason && <p className="mt-1">&ldquo;{c.reopenReason}&rdquo;</p>}
+                </div>
+            </div>,
+        );
+    }
+    if (c.status === "Resolved" && c.repairProof) {
+        const proof = {
+            verified: { Icon: ShieldCheck, text: "Repair confirmed with an \"after\" photo taken at the reported spot.", tone: "border-brand-200 bg-brand-50 text-brand-800" },
+            no_pin: { Icon: ShieldCheck, text: "Closed with an \"after\" photo. The report had no map pin, so the photo's location couldn't be checked.", tone: "border-slate-300 bg-slate-50 text-slate-700" },
+            officer_closed: { Icon: ShieldAlert, text: "Closed by an officer without an on-site \"after\" photo.", tone: "border-amber-300 bg-amber-50 text-amber-900" },
+        }[c.repairProof];
+        if (proof) {
+            notes.push(
+                <div key="proof" className={`flex gap-3 rounded-md border px-4 py-3 text-sm ${proof.tone}`}>
+                    <proof.Icon className="w-5 h-5 shrink-0" />
+                    <p>{proof.text}</p>
+                </div>,
+            );
+        }
+    }
+    return notes.length ? <div className="space-y-3">{notes}</div> : null;
 }
