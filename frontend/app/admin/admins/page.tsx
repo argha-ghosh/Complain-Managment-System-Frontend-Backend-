@@ -63,11 +63,11 @@ export default function AdminsPage() {
                                             <p className="font-semibold text-slate-900 flex items-center gap-2">
                                                 {a.name} {a.id === myId && <Badge tone="brand">You</Badge>}
                                             </p>
-                                            <p className="text-sm text-slate-500 truncate">{a.email} · {a.phone_number}</p>
+                                            <p className="text-sm text-slate-500 break-words">{a.email} · {a.phone_number}</p>
                                         </div>
                                         <ChevronRight className="ml-auto w-4 h-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
                                     </Link>
-                                    {a.id !== myId && <Button variant="danger" onClick={() => remove(a)}><Trash2 /> Delete</Button>}
+                                    {a.id !== myId && <Button variant="danger" onClick={() => remove(a)}><Trash2 /> <span className="max-sm:sr-only">Delete</span></Button>}
                                 </li>
                             );
                         })}

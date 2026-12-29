@@ -4,9 +4,9 @@ import z from "zod";
 import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import type { ZoneOfficer } from "@/lib/types";
-import { MapPinned, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { Check, Clock, MapPinned, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, CardTitle, EmptyState, Field, Input, PageHeader, PageShell } from "@/components/ui";
-import { confirmDialog } from "@/components/feedback";
+import { confirmDialog, toast } from "@/components/feedback";
 
 // Mirrors the backend's CreateZoneOfficerDto
 const OfficerSchema = z.object({
@@ -25,6 +25,7 @@ export default function AdminOfficersPage() {
     const [formError, setFormError] = useState("");
     const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
+    const [approving, setApproving] = useState<number | null>(null);
 
     const load = useCallback(() => {
         api.get<ZoneOfficer[]>("/zone-officer/all")
@@ -57,6 +58,25 @@ export default function AdminOfficersPage() {
             .finally(() => setLoading(false));
     }
 
+    function approve(o: ZoneOfficer) {
+        setError("");
+        setApproving(o.id);
+        api.patch(`/zone-officer/approve/${o.id}`)
+            .then(() => {
+                toast.success(`${o.name} can now sign in.`);
+                load();
+            })
+            .catch((err) => setError(apiErrorMessage(err, "Could not approve the officer.")))
+            .finally(() => setApproving(null));
+    }
+
+    async function reject(o: ZoneOfficer) {
+        if (!(await confirmDialog({ title: `Reject ${o.name}?`, message: "Their request is deleted. They can sign up again later.", confirmLabel: "Reject request", danger: true }))) return;
+        api.delete(`/zone-officer/delete-zone-officer/${o.id}`)
+            .then(load)
+            .catch((err) => setError(apiErrorMessage(err, "Could not reject the request.")));
+    }
+
     async function remove(o: ZoneOfficer) {
         if (!(await confirmDialog({ title: `Delete zone officer ${o.name}?`, message: "Their account and the complaints they filed are deleted too. This cannot be undone.", confirmLabel: "Delete officer", danger: true }))) return;
         api.delete(`/zone-officer/delete-zone-officer/${o.id}`)
@@ -64,29 +84,57 @@ export default function AdminOfficersPage() {
             .catch((err) => setError(apiErrorMessage(err, "Could not delete the officer.")));
     }
 
+    const waiting = officers?.filter((o) => o.pendingApproval) ?? [];
+    const approved = officers?.filter((o) => !o.pendingApproval);
+
     return (
         <PageShell>
             <PageHeader eyebrow="Administrator" icon={<ShieldCheck />} title="Zone officers"
                 subtitle="Officers review complaints in their zones and assign engineers."
                 action={<ButtonLink href="/admin/zones" variant="secondary"><MapPinned /> Zone roster</ButtonLink>}
             />
+            {waiting.length > 0 && (
+                <Card className="mb-6">
+                    <CardTitle icon={<Clock />} action={<Badge tone="amber">{waiting.length}</Badge>}>Waiting for approval</CardTitle>
+                    <p className="text-sm text-slate-600 mb-2">
+                        These people signed up on the website. Approve only people you know work here: officers can see every citizen report, with the reporter&apos;s name and email.
+                    </p>
+                    <ul className="divide-y divide-slate-100">
+                        {waiting.map((o) => (
+                            <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <Avatar name={o.name} size="w-11 h-11" />
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-slate-900">{o.name} <span className="text-xs font-medium text-slate-400">#{o.id}</span></p>
+                                        <p className="text-sm text-slate-500 break-words">{o.email} · NID {o.nid}</p>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    <Button onClick={() => approve(o)} loading={approving === o.id}>{approving !== o.id && <Check />} Approve</Button>
+                                    <Button variant="danger" onClick={() => reject(o)} disabled={approving === o.id}><X /> Reject</Button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
+            )}
             <div className="grid lg:grid-cols-5 gap-6 items-start">
                 <Card className="lg:col-span-3">
-                    <CardTitle icon={<Users />} action={officers && <Badge>{officers.length}</Badge>}>All zone officers</CardTitle>
+                    <CardTitle icon={<Users />} action={approved && <Badge>{approved.length}</Badge>}>All zone officers</CardTitle>
                     <Alert kind="error">{error}</Alert>
                     {officers === null && !error && <EmptyState loading>Loading officers…</EmptyState>}
-                    {officers?.length === 0 && <EmptyState icon={<ShieldCheck />}>No zone officers yet. Add the first one on the right.</EmptyState>}
+                    {approved?.length === 0 && <EmptyState icon={<ShieldCheck />}>No zone officers yet. Add the first one on the right.</EmptyState>}
                     <ul className="divide-y divide-slate-100 -my-2">
-                        {officers?.map((o) => (
+                        {approved?.map((o) => (
                             <li key={o.id} className="flex items-center justify-between gap-3 py-3">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <Avatar name={o.name} size="w-11 h-11" />
                                     <div className="min-w-0">
                                         <p className="font-semibold text-slate-900">{o.name} <span className="text-xs font-medium text-slate-400">#{o.id}</span></p>
-                                        <p className="text-sm text-slate-500 truncate">{o.email} · NID {o.nid}</p>
+                                        <p className="text-sm text-slate-500 break-words">{o.email} · NID {o.nid}</p>
                                     </div>
                                 </div>
-                                <Button variant="danger" onClick={() => remove(o)}><Trash2 /> Delete</Button>
+                                <Button variant="danger" onClick={() => remove(o)}><Trash2 /> <span className="max-sm:sr-only">Delete</span></Button>
                             </li>
                         ))}
                     </ul>

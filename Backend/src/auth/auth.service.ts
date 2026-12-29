@@ -1,10 +1,15 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { ZOfficerService } from '../Zone Officer/ZOfficer.service';
 import { LoginDto } from './DTO/login.dto';
 import { ZOfficerEntity } from '../Zone Officer/Entity/ZOfficer.entity';
 import { SecurityService } from '../account/security.service';
+import { PENDING_OFFICER_MESSAGE } from '../account/users.service';
 
 @Injectable()
 export class AuthService {
@@ -51,6 +56,10 @@ export class AuthService {
     if (!match) {
       await this.security.loginFailed(record);
       throw new UnauthorizedException('Invalid email or password');
+    }
+    // Checked after the password, so strangers can't find out who has signed up
+    if (user.pendingApproval) {
+      throw new ForbiddenException(PENDING_OFFICER_MESSAGE);
     }
     await this.security.loginSucceeded(record);
 

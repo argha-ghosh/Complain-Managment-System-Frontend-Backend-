@@ -66,6 +66,7 @@ export class UpdateZoneOfficerDto {
 
 // Complaint
 export class CreateComplaintDto {
+  // Ignored: the officer is taken from the sign-in token
   @IsOptional()
   @IsNumber()
   zoneOfficerId?: number;

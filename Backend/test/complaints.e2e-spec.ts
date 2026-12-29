@@ -1,7 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { DataSource } from 'typeorm';
 import * as fs from 'fs';
-import * as path from 'path';
 import sharp from 'sharp';
 import {
   KAWRAN_BAZAR,
@@ -14,6 +13,7 @@ import {
   startApp,
   submitReport,
 } from './helpers';
+import { storagePath } from '../src/common/storage';
 
 type Report = {
   complaintId: number;
@@ -200,7 +200,7 @@ describe('Reports: duplicates, proof of repair and reopening', () => {
       return req;
     };
     const repairFiles = () => {
-      const dir = path.join(process.cwd(), 'uploads', 'repairs');
+      const dir = storagePath('uploads/repairs');
       return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
     };
 

@@ -45,6 +45,7 @@ import { actorFromPassport } from '../activity/any-user.guard';
 import { Audited, bodyField, param } from '../account/audited';
 import { AuthThrottle } from '../common/throttle';
 import { cleanUploadedImage } from '../common/image';
+import { saveTo } from '../common/storage';
 
 type StaffRequest = Request & {
   user?: { userId?: number; id?: number; email?: string };
@@ -125,7 +126,7 @@ export class CitizenController {
       },
       limits: { fileSize: 3 * 1024 * 1024 }, // 3 MB
       storage: diskStorage({
-        destination: './uploads/complaints',
+        destination: saveTo('uploads/complaints'),
         filename: (req, file, callback) => {
           const uniqueName = `${Date.now()}-${file.originalname}`;
           callback(null, uniqueName);

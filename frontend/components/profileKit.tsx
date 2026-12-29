@@ -35,7 +35,7 @@ export function DetailRow({ icon, label, value }: { icon: ReactNode; label: stri
                 {icon}
                 {label}
             </dt>
-            <dd className="text-sm font-semibold text-slate-800 truncate text-right">{value || <span className="font-normal text-slate-400">Not set</span>}</dd>
+            <dd className="text-sm font-semibold text-slate-800 min-w-0 break-words text-right">{value || <span className="font-normal text-slate-400">Not set</span>}</dd>
         </div>
     );
 }

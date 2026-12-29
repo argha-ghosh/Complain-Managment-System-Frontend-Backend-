@@ -3,8 +3,8 @@
 import Link from "next/link";
 import z from "zod";
 import { useState, useEffect, SyntheticEvent } from "react";
-import { ArrowLeft, BadgeCheck, Search, UserCog } from "lucide-react";
-import { Alert, Button, Card, CardTitle, Field, Input, PageHeader, PageShell } from "@/components/ui";
+import { ArrowLeft, BadgeCheck, UserCog } from "lucide-react";
+import { Alert, Button, Card, CardTitle, EmptyState, Field, Input, PageHeader, PageShell } from "@/components/ui";
 import api, { apiErrorMessage, getSessionUser, saveSession } from "@/lib/api";
 
 const GMAIL_REGEX = /^[a-zA-Z0-9._+-]+@gmail\.com$/;
@@ -31,7 +31,7 @@ const UpdateZoneOfficerSchema = z.object({
 });
 
 export default function EditZoneOfficer() {
-    const [searchId, setSearchId] = useState<number>(0);
+    const [officerId, setOfficerId] = useState<number>(0);
     const [name, setName] = useState<string>("");
     const [email, setEmail] = useState<string>("");
     const [originalEmail, setOriginalEmail] = useState<string>("");
@@ -40,7 +40,6 @@ export default function EditZoneOfficer() {
     const [error, setError] = useState<string>("");
     const [success, setSuccess] = useState<string>("");
     const [fetched, setFetched] = useState<boolean>(false);
-    const [fetchLoading, setFetchLoading] = useState<boolean>(false);
     const [updateLoading, setUpdateLoading] = useState<boolean>(false);
 
     // OTP states
@@ -52,12 +51,12 @@ export default function EditZoneOfficer() {
     // Check if email has changed from original
     const emailChanged = email !== originalEmail;
 
-    // GET /zone-officer/:id — fills the form once the officer is found
+    // GET /zone-officer/:id — fills the form with the officer's current details
     function loadOfficer(id: number) {
         return api.get(`/zone-officer/${id}`)
             .then((response) => {
                 const jsonData = response.data;
-                setSearchId(id);
+                setOfficerId(id);
                 setName(jsonData.name ?? "");
                 setEmail(jsonData.email ?? "");
                 setOriginalEmail(jsonData.email ?? "");
@@ -67,32 +66,15 @@ export default function EditZoneOfficer() {
             })
             .catch((error) => {
                 console.error(error);
-                setError(apiErrorMessage(error, "Officer not found. Please check the ID."));
+                setError(apiErrorMessage(error, "Couldn't load your account. Please try again."));
             });
     }
 
-    // Prefill from ?id= (detail page link), otherwise from the logged-in officer
+    // Officers can only edit their own account
     useEffect(() => {
-        const fromQuery = Number(new URLSearchParams(window.location.search).get("id"));
-        const initialId = fromQuery > 0 ? fromQuery : getSessionUser()?.id ?? 0;
-        if (initialId > 0) loadOfficer(initialId);
+        const id = getSessionUser()?.id ?? 0;
+        if (id > 0) loadOfficer(id);
     }, []);
-
-    function handleFetch(e: SyntheticEvent<HTMLFormElement>) {
-        e.preventDefault();
-        setError("");
-        setSuccess("");
-        setFetched(false);
-        setOtp("");
-        setOtpSent(false);
-        setOtpVerified(false);
-        if (searchId <= 0) {
-            setError("Please enter a valid Officer ID.");
-            return;
-        }
-        setFetchLoading(true);
-        loadOfficer(searchId).finally(() => setFetchLoading(false));
-    }
 
     // Send OTP to new email
     const handleSendOtp = () => {
@@ -169,13 +151,13 @@ export default function EditZoneOfficer() {
         const { password: newPassword, ...rest } = result.data;
         const payload = newPassword ? { ...rest, password: newPassword } : rest;
 
-        api.put(`/zone-officer/update/${searchId}`, payload)
+        api.put(`/zone-officer/update/${officerId}`, payload)
             .then(() => {
                 setSuccess("Officer details saved.");
-                // Keep the navbar name in sync when editing your own account
+                // Keep the navbar name in sync
                 const me = getSessionUser();
                 const token = localStorage.getItem("token");
-                if (me && token && me.id === searchId) {
+                if (me && token) {
                     saveSession(token, { ...me, name: rest.name, email: rest.email }, "zone_officer");
                 }
                 setPassword("");
@@ -196,24 +178,15 @@ export default function EditZoneOfficer() {
             <PageHeader
                 eyebrow="Zone officer"
                 icon={<UserCog />}
-                title="Edit officer"
-                subtitle="Find an officer by ID and update their details."
+                title="Edit my account"
+                subtitle="Change your name, email, password or NID."
             />
 
-            <Card className="mb-6">
-                <CardTitle icon={<Search />}>Find officer</CardTitle>
-                <form onSubmit={handleFetch} className="flex gap-2">
-                    <Input type="number" min={1} placeholder="Officer ID" aria-label="Officer ID" value={searchId || ""} onChange={(e) => setSearchId(Number(e.target.value))} />
-                    <Button type="submit" variant="secondary" loading={fetchLoading}>
-                        {!fetchLoading && <Search />} Search
-                    </Button>
-                </form>
-                {!fetched && <div className="mt-4"><Alert kind="error">{error}</Alert></div>}
-            </Card>
+            {!fetched && (error ? <Alert kind="error">{error}</Alert> : <Card><EmptyState loading>Loading your account…</EmptyState></Card>)}
 
             {fetched && (
                 <Card className="sm:!p-8 animate-fade-up">
-                    <CardTitle icon={<UserCog />} action={<span className="text-xs font-semibold text-slate-400">Officer #{searchId}</span>}>
+                    <CardTitle icon={<UserCog />} action={<span className="text-xs font-semibold text-slate-400">Officer #{officerId}</span>}>
                         Details
                     </CardTitle>
                     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -273,11 +246,11 @@ export default function EditZoneOfficer() {
                             </Field>
                         </div>
 
-                        {fetched && <Alert kind="error">{error}</Alert>}
+                        <Alert kind="error">{error}</Alert>
                         <Alert kind="success">{success}</Alert>
 
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                            <Link href={`/ZoneOfficer/${searchId}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
+                            <Link href="/ZoneOfficer/Profile" className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
                                 <ArrowLeft className="w-4 h-4" /> Back to profile
                             </Link>
                             <Button type="submit" loading={updateLoading} disabled={emailChanged && !otpVerified}>

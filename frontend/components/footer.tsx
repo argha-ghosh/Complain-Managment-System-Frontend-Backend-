@@ -33,7 +33,7 @@ export default async function Footer() {
                     </p>
                     <p className="mt-4 text-sm text-slate-700">
                         {t("Someone in danger, or a road collapse right now?")}{" "}
-                        <a href="tel:999" className="font-semibold text-red-700 underline underline-offset-2">{t("Call 999")}</a>
+                        <a href="tel:999" className="font-semibold text-red-700 underline underline-offset-2 whitespace-nowrap">{t("Call 999")}</a>
                     </p>
                 </div>
                 {COLUMNS.map((col) => (

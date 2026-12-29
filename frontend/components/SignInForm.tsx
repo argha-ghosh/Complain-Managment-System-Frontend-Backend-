@@ -158,7 +158,7 @@ export default function SignInForm({ initialRole }: { initialRole: Role }) {
                     label={
                         <span className="flex items-center justify-between gap-2">
                             {t("Password")}
-                            <Link href={`/forgot-password?role=${role}`} className="text-xs font-semibold text-brand-700 hover:underline">
+                            <Link href={`/forgot-password?role=${role}`} className="tap text-xs font-semibold text-brand-700 hover:underline">
                                 {t("Forgot password?")}
                             </Link>
                         </span>

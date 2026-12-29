@@ -124,7 +124,7 @@ export default function NotificationBell({ align = "right" }: { align?: "left" |
 
             {open && (
                 <div
-                    className={`absolute z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] ${align === "right" ? "right-0" : "left-0"} rounded-2xl bg-surface shadow-lift ring-1 ring-slate-200 overflow-hidden animate-fade-up`}
+                    className={`absolute max-sm:fixed max-sm:inset-x-3 max-sm:top-14 z-50 mt-2 sm:w-96 ${align === "right" ? "sm:right-0" : "sm:left-0"} rounded-2xl bg-surface shadow-lift ring-1 ring-slate-200 overflow-hidden animate-fade-up`}
                     role="dialog"
                     aria-label="Notifications"
                 >

@@ -170,7 +170,14 @@ export type Assignment = {
     updatedAt?: string;
 };
 
-export type ZoneOfficer = { id: number; name: string; email: string; nid: string };
+export type ZoneOfficer = {
+    id: number;
+    name: string;
+    email: string;
+    nid: string;
+    /** Signed up on the website and not approved by an admin yet */
+    pendingApproval?: boolean;
+};
 
 export type OfficerProfile = {
     profileId: number;

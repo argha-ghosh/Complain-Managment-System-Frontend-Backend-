@@ -24,6 +24,10 @@ const TABLE: Record<Role, string> = {
   admin: 'admin',
 };
 
+/** Shown when an officer signs in before an admin has approved the account */
+export const PENDING_OFFICER_MESSAGE =
+  'Your account is waiting for an admin to approve it. You can sign in once it is approved.';
+
 export type UserRecord = {
   role: Role;
   id: number;
@@ -31,6 +35,8 @@ export type UserRecord = {
   email: string;
   password?: string | null;
   emailVerified?: boolean;
+  /** Zone officers only */
+  pendingApproval?: boolean;
 };
 
 /** One place to look up users of any role (each role keeps its own table). */
@@ -42,6 +48,7 @@ export class UsersService {
     const cols = ['id', 'name', 'email'];
     if (withPassword) cols.push('password');
     if (role === 'citizen') cols.push('"emailVerified"');
+    if (role === 'zone_officer') cols.push('"pendingApproval"');
     return cols.join(', ');
   }
 

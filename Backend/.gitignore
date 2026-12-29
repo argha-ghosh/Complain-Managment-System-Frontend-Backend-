@@ -399,8 +399,9 @@ dist
 .webpack
 .serverless/**/*.zip
 
-# Private uploads (NID scans) — never commit
-/private/
+# Uploaded photos and NID scans (STORAGE_DIR) — never commit
+/storage/
 
-# User uploads (complaint and repair photos) — stored on the server, not in git
+# Where older versions kept them
+/private/
 /uploads/*

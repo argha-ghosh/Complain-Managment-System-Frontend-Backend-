@@ -48,7 +48,7 @@ export default function TransparencyView({ data }: { data: Transparency }) {
 
     const head = (key: SortKey, label: string, right = true) => (
         <th scope="col" className={`py-2 px-2 font-semibold ${right ? "text-right" : "text-left"}`} aria-sort={sort === key ? "descending" : "none"}>
-            <button onClick={() => setSort(key)} className={`hover:text-slate-900 ${sort === key ? "text-slate-900 underline underline-offset-4" : ""}`}>
+            <button onClick={() => setSort(key)} className={`tap hover:text-slate-900 ${sort === key ? "text-slate-900 underline underline-offset-4" : ""}`}>
                 {label}
             </button>
         </th>
@@ -97,7 +97,7 @@ export default function TransparencyView({ data }: { data: Transparency }) {
                                 { header: "Average hours to fix", value: (z) => z.averageFixHours },
                             ])
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 max-sm:min-h-10 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                     >
                         <Download className="w-3.5 h-3.5" /> CSV
                     </button>

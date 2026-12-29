@@ -230,6 +230,12 @@
   body {
     @apply bg-slate-50 text-slate-800 font-sans transition-colors duration-300;
     -webkit-font-smoothing: antialiased;
+    /* A pasted link or long email wraps instead of widening the page */
+    overflow-wrap: break-word;
+  }
+  /* Without this, one long unbroken line stretches a phone's single column past the screen */
+  .grid > * {
+    min-width: 0;
   }
   ::selection {
     @apply bg-brand-200 text-brand-950;
@@ -243,6 +249,25 @@
   /* Underlined links in running text */
   .prose-link {
     @apply underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600;
+  }
+}
+
+/* Small text links get a finger-sized touch area on phones; nothing moves on screen */
+@utility tap {
+  position: relative;
+  @media (max-width: 640px) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -12px -8px;
+    }
+  }
+}
+
+/* iPhones zoom the whole page in when a field with smaller text is tapped */
+@media (pointer: coarse) and (max-width: 640px) {
+  input, select, textarea {
+    font-size: 16px;
   }
 }
 

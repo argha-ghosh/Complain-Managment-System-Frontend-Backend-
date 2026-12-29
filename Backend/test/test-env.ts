@@ -2,6 +2,9 @@ import * as dotenv from 'dotenv';
 import * as os from 'os';
 import * as path from 'path';
 
+/** Uploads go to a throwaway folder, never the real storage folder. */
+export const TEST_STORAGE_DIR = path.join(os.tmpdir(), 'apwd-test-storage');
+
 /**
  * Settings for automated tests. Every module also loads Backend/.env on its own, and
  * dotenv never overwrites a value that is already set, so anything risky is fixed
@@ -15,6 +18,7 @@ export function applyTestEnv() {
     DATABASE_URL: '',
     DB_SSL: 'false',
     TYPEORM_SYNC: 'false',
+    STORAGE_DIR: TEST_STORAGE_DIR,
     JWT_SECRET: 'test-jwt-secret-not-for-production',
     ADMIN_JWT_SECRET: 'test-admin-jwt-secret-not-for-production',
     CORS_ORIGIN: 'http://localhost:5000',
@@ -35,6 +39,7 @@ export function applyTestEnv() {
     PUSHER_CHANNELS_SECRET: '',
     PUSHER_INSTANCE_ID: '',
     ESCALATION_ENABLED: 'false',
+    FLOOD_WARNINGS_ENABLED: 'false',
     THROTTLE_DISABLED: 'true',
   };
   for (const [key, value] of Object.entries(fixed)) process.env[key] = value;
@@ -49,6 +54,3 @@ export function applyTestEnv() {
   }
   return process.env.DB_NAME;
 }
-
-/** Uploads go to a throwaway folder, never Backend/uploads. */
-export const TEST_UPLOAD_ROOT = path.join(os.tmpdir(), 'apwd-test-uploads');

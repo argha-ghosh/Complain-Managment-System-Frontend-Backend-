@@ -1,9 +1,9 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
 import type { NextFunction, Request, Response } from 'express';
 import { requestContext } from './common/request-context';
 import { corsOrigins } from './common/cors';
+import { prepareStorage, storagePath } from './common/storage';
 
 /** Everything the HTTP app needs before it listens; shared by main.ts and the tests. */
 export function configureApp(app: NestExpressApplication) {
@@ -34,8 +34,9 @@ export function configureApp(app: NestExpressApplication) {
   });
 
   // Uploaded photos (complaints, repairs, profile pictures). ID scans live in
-  // ./private and are never served from here.
-  app.useStaticAssets(join(__dirname, '..', 'uploads'), {
+  // the storage folder's private/ part and are never served from here.
+  prepareStorage();
+  app.useStaticAssets(storagePath('uploads'), {
     index: false,
     dotfiles: 'deny',
     maxAge: '7d',

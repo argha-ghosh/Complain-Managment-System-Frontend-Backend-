@@ -125,7 +125,7 @@ export default function AssignmentPage() {
 
     return (
         <PageShell width="max-w-6xl">
-            <Link href="/field-engineer/dashboard" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
+            <Link href="/field-engineer/dashboard" className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
                 <ArrowLeft className="w-4 h-4" /> My jobs
             </Link>
             <div className="mt-5 space-y-4">

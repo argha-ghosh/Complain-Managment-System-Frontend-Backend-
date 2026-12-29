@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
-import { CheckCircle2, Crosshair, Droplets, History, Loader2, LogIn, MapPin, RefreshCw, Waves, X } from "lucide-react";
+import { CheckCircle2, CloudRain, Crosshair, Droplets, History, Loader2, LogIn, MapPin, RefreshCw, Waves, X } from "lucide-react";
 import api, { apiErrorMessage } from "@/lib/api";
 import { useHasToken } from "@/lib/useSession";
 import { useRealtime } from "@/lib/realtime";
-import { DEPTHS, DEPTH_INFO, timeAgo, type Depth, type Hotspot, type WaterSpot } from "@/lib/waterlog";
+import { DEPTHS, DEPTH_INFO, RISK_INFO, dhakaWhen, timeAgo, type AreaRisk, type Depth, type FloodOutlook, type Hotspot, type MapMode, type WaterSpot } from "@/lib/waterlog";
 import type { LatLng } from "@/components/maps";
 import WaterlogMap from "@/components/WaterlogMap";
 import { Alert, Button, Card, CardTitle, EmptyState, Field, Input } from "@/components/ui";
@@ -14,6 +14,9 @@ import { toast } from "@/components/feedback";
 
 /** Live spots refresh at least this often, even without a live connection */
 const POLL_MS = 60_000;
+/** The rain forecast changes about once an hour */
+const FORECAST_POLL_MS = 10 * 60_000;
+const NO_RISKS: AreaRisk[] = [];
 
 function DepthDot({ depth, size = "w-3 h-3" }: { depth: Depth; size?: string }) {
     return <span aria-hidden className={`inline-block ${size} shrink-0 rounded-full ring-2 ring-white shadow`} style={{ background: DEPTH_INFO[depth].color }} />;
@@ -31,11 +34,55 @@ function Legend() {
     );
 }
 
-export default function WaterlogView() {
+/** Why an area is on the list, in one line */
+function riskReason(r: AreaRisk) {
+    if (r.learned) return `Usually floods after about ${Math.round(r.triggerMm)} mm in 3 hours`;
+    return `Flooded on ${r.floodedDays} ${r.floodedDays === 1 ? "day" : "days"} in the past year`;
+}
+
+function RiskList({ outlook, now, onPick }: { outlook: FloodOutlook; now: number; onPick: (p: LatLng) => void }) {
+    if (!outlook.available || !outlook.rain) return <p className="text-sm text-slate-600">The rain forecast can&apos;t be reached right now. Please try again in a few minutes.</p>;
+    const { rain, areas } = outlook;
+    return (
+        <>
+            <p className="text-sm text-slate-600">
+                {rain.totalMm < 1
+                    ? "Little or no rain is expected over Dhaka in the next 24 hours."
+                    : `About ${Math.round(rain.totalMm)} mm of rain is expected over central Dhaka, heaviest ${dhakaWhen(rain.peakAt, now)}.`}
+            </p>
+            {areas.length === 0 ? (
+                <p className="mt-3 flex items-start gap-2 text-sm text-slate-600">
+                    <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-brand-600" />
+                    {outlook.checked ? "No area with past flooding is expected to flood." : "No flooding has been reported yet, so there is no history to compare with."}
+                </p>
+            ) : (
+                <ul className="mt-4 space-y-4">
+                    {areas.map((r) => (
+                        <li key={`${r.latitude},${r.longitude}`}>
+                            <button type="button" onClick={() => onPick({ lat: r.latitude, lng: r.longitude })} className="flex w-full items-start gap-3 text-left">
+                                <span aria-hidden className="mt-1 w-3.5 h-3.5 shrink-0 rounded-full ring-2 ring-white shadow" style={{ background: RISK_INFO[r.level].color }} />
+                                <span className="flex-1 min-w-0">
+                                    <span className="block font-semibold text-slate-900 truncate">{r.area || `${r.latitude.toFixed(4)}, ${r.longitude.toFixed(4)}`}</span>
+                                    <span className="block text-sm text-slate-700">
+                                        {RISK_INFO[r.level].label} · {Math.round(r.rainMm)} mm in 3 hours, {dhakaWhen(r.rainAt, now)}
+                                    </span>
+                                    <span className="block text-xs text-slate-500">{riskReason(r)}</span>
+                                </span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </>
+    );
+}
+
+export default function WaterlogView({ initialMode = "live" }: { initialMode?: MapMode }) {
     const signedIn = useHasToken();
-    const [mode, setMode] = useState<"live" | "hotspots">("live");
+    const [mode, setMode] = useState<MapMode>(initialMode);
     const [spots, setSpots] = useState<WaterSpot[] | null>(null);
     const [hotspots, setHotspots] = useState<Hotspot[] | null>(null);
+    const [outlook, setOutlook] = useState<FloodOutlook | null>(null);
     const [loadError, setLoadError] = useState("");
     const [loadedAt, setLoadedAt] = useState(0);
     const [now, setNow] = useState(Date.now);
@@ -66,6 +113,19 @@ export default function WaterlogView() {
             .then((r) => setHotspots(r.data))
             .catch((err) => setLoadError(apiErrorMessage(err, "The flood history can't be loaded right now.")));
     }, []);
+
+    const loadForecast = useCallback(() => {
+        api.get<FloodOutlook>("/waterlog/forecast")
+            .then((r) => setOutlook(r.data))
+            // The live map matters most, so this only empties the forecast tab
+            .catch(() => setOutlook((o) => o ?? { available: false, updatedAt: null, rain: null, checked: 0, areas: [] }));
+    }, []);
+
+    useEffect(() => {
+        loadForecast();
+        const poll = setInterval(loadForecast, FORECAST_POLL_MS);
+        return () => clearInterval(poll);
+    }, [loadForecast]);
 
     useEffect(() => {
         loadLive();
@@ -159,9 +219,28 @@ export default function WaterlogView() {
     }
 
     const total = spots?.length ?? 0;
+    const likely = outlook?.areas.filter((a) => a.level === "likely") ?? [];
 
     return (
         <div className="space-y-6">
+            {likely.length > 0 && mode !== "forecast" && (
+                <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3">
+                    <CloudRain className="w-5 h-5 shrink-0 text-amber-700" />
+                    <p className="flex-1 min-w-56 text-sm text-amber-900">
+                        <span className="font-semibold">Flooding likely in {likely.length} {likely.length === 1 ? "area" : "areas"}.</span> Heavy rain is forecast {dhakaWhen(likely[0].rainAt, now)}.
+                    </p>
+                    <Button
+                        variant="secondary"
+                        onClick={() => {
+                            setMode("forecast");
+                            setReporting(false);
+                        }}
+                    >
+                        See areas
+                    </Button>
+                </div>
+            )}
+
             {/* Summary */}
             <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-2xl bg-surface ring-1 ring-slate-200 p-4">
@@ -188,7 +267,18 @@ export default function WaterlogView() {
                                 onClick={() => setMode("live")}
                                 className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold ${mode === "live" ? "bg-surface shadow-sm text-slate-900" : "text-slate-600 hover:text-slate-900"}`}
                             >
-                                <Waves className="w-4 h-4" /> Right now
+                                <Waves className="hidden sm:block w-4 h-4" /> Right now
+                            </button>
+                            <button
+                                role="tab"
+                                aria-selected={mode === "forecast"}
+                                onClick={() => {
+                                    setMode("forecast");
+                                    setReporting(false);
+                                }}
+                                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold ${mode === "forecast" ? "bg-surface shadow-sm text-slate-900" : "text-slate-600 hover:text-slate-900"}`}
+                            >
+                                <CloudRain className="hidden sm:block w-4 h-4" /> Next 24 h
                             </button>
                             <button
                                 role="tab"
@@ -199,12 +289,13 @@ export default function WaterlogView() {
                                 }}
                                 className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold ${mode === "hotspots" ? "bg-surface shadow-sm text-slate-900" : "text-slate-600 hover:text-slate-900"}`}
                             >
-                                <History className="w-4 h-4" /> Floods often
+                                <History className="hidden sm:block w-4 h-4" /> Floods often
                             </button>
                         </div>
                         <span className="flex-1" />
                         {mode === "live" && loadedAt > 0 && <span className="text-xs text-slate-500">Updated {timeAgo(new Date(loadedAt).toISOString(), now)}</span>}
-                        <Button variant="ghost" aria-label="Refresh" title="Refresh" onClick={() => (mode === "live" ? loadLive() : loadHotspots())}>
+                        {mode === "forecast" && outlook?.updatedAt && <span className="text-xs text-slate-500">Updated {timeAgo(outlook.updatedAt, now)}</span>}
+                        <Button variant="ghost" aria-label="Refresh" title="Refresh" onClick={() => (mode === "live" ? loadLive() : mode === "forecast" ? loadForecast() : loadHotspots())}>
                             <RefreshCw className="w-4 h-4" />
                         </Button>
                     </div>
@@ -215,6 +306,7 @@ export default function WaterlogView() {
                         mode={mode}
                         spots={spots ?? []}
                         hotspots={hotspots ?? []}
+                        risks={outlook?.areas ?? NO_RISKS}
                         picking={reporting}
                         pick={pick}
                         onPick={setPick}
@@ -225,6 +317,20 @@ export default function WaterlogView() {
 
                     {mode === "live" ? (
                         <Legend />
+                    ) : mode === "forecast" ? (
+                        <div className="space-y-1.5 text-xs text-slate-600">
+                            <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Flood risk">
+                                {(["likely", "possible"] as const).map((l) => (
+                                    <li key={l} className="flex items-center gap-1.5">
+                                        <span aria-hidden className="w-3 h-3 rounded-full ring-2 ring-white shadow" style={{ background: RISK_INFO[l].color }} /> <span className="font-semibold text-slate-800">{RISK_INFO[l].label}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p>
+                                An estimate from the rain forecast and past reports here. Places nobody has reported can flood too. Weather data by{" "}
+                                <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="font-semibold underline">Open-Meteo.com</a>.
+                            </p>
+                        </div>
                     ) : (
                         <p className="text-xs text-slate-600">
                             Reports from the last 30 days, grouped into areas about 200 m across. Bigger rings flooded on more days; the colour shows the deepest water reported there.
@@ -338,6 +444,11 @@ export default function WaterlogView() {
                                     ))}
                                 </ul>
                             )}
+                        </Card>
+                    ) : mode === "forecast" ? (
+                        <Card>
+                            <CardTitle icon={<CloudRain />}>Next 24 hours</CardTitle>
+                            {outlook ? <RiskList outlook={outlook} now={now} onPick={setFocus} /> : <EmptyState loading>Loading…</EmptyState>}
                         </Card>
                     ) : (
                         <Card>

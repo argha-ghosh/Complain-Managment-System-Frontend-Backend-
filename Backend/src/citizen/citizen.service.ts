@@ -1180,9 +1180,16 @@ export class CitizenService {
   // ── Step 10: Get Feedback by Complaint
 
   async getFeedbackByComplaint(complaintId: number): Promise<FeedbackEntity> {
+    // Any signed-in citizen can ask, so never include who wrote it
     const feedback = await this.feedbackRepository.findOne({
       where: { complaintId },
-      relations: ['citizen', 'complaint'],
+      select: {
+        feedbackId: true,
+        rating: true,
+        comment: true,
+        complaintId: true,
+        createdAt: true,
+      },
     });
     if (!feedback) {
       throw new HttpException(

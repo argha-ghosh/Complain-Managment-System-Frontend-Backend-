@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, IdCard, Mail, UserPlus, Users } from "lucide-react";
+import { ChevronRight, Mail, UserPlus, Users } from "lucide-react";
 import { serverGet } from "@/lib/serverApi";
 import { Alert, Avatar, Card, EmptyState, PageHeader, PageShell } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Zone officers" };
 
-type Officer = { id: number; name: string; email: string; nid: string };
+type Officer = { id: number; name: string; email: string };
 
 export default async function AllOfficers() {
     // GET /zone-officer/all (sends the JWT from the `token` cookie)
@@ -43,9 +43,7 @@ export default async function AllOfficers() {
                                     <p className="flex items-center gap-1.5 text-sm text-slate-500 truncate">
                                         <Mail className="w-3.5 h-3.5 shrink-0" /> {officer.email}
                                     </p>
-                                    <p className="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5">
-                                        <IdCard className="w-3.5 h-3.5 shrink-0" /> NID {officer.nid} · #{officer.id}
-                                    </p>
+                                    <p className="text-xs text-slate-400 mt-0.5">#{officer.id}</p>
                                 </div>
                                 <ChevronRight className="w-5 h-5 text-slate-300 transition group-hover:text-brand-600 group-hover:translate-x-0.5" />
                             </Link>

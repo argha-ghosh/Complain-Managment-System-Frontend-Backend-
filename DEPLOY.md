@@ -12,6 +12,16 @@ The steps below use **Render** for the database and API and **Vercel** for the w
 because both have free tiers and deploy straight from GitHub. Any host that runs Node works
 the same way.
 
+**What Render's free plan can't do.** It is fine for a demo, not for real use:
+
+- The API sleeps after 15 minutes without visitors, and the next visit takes about a minute.
+  Flood checks and overdue alerts don't run while it sleeps.
+- It has no disk: uploaded photos and ID scans are lost on every sleep, restart or deploy.
+- It can't send email through Gmail (the SMTP ports are blocked). Leave `GMAIL_USER` and
+  `GMAIL_PASSWORD` empty there. Citizens can then report without confirming their email, but
+  password reset and officer sign-up don't work; an admin can add officers instead.
+- Its free PostgreSQL database expires after 30 days. Neon's free database is a better fit.
+
 ---
 
 ## 1. Before you start
@@ -45,9 +55,12 @@ nothing to run by hand.
    |---------|-------|
    | Root directory | `Backend` |
    | Runtime | Node |
-   | Build command | `npm ci && npm run build` |
+   | Build command | `npm ci --include=dev && npm run build` |
    | Start command | `npm run start:prod` |
    | Health check path | `/health` |
+
+   `--include=dev` matters: with `NODE_ENV=production`, npm otherwise skips the build tools
+   and the build fails.
 
 3. **Environment variables** (see `Backend/.env.example` for the full list):
 
@@ -57,6 +70,7 @@ nothing to run by hand.
    | `DATABASE_URL` | the database URL from step 2 |
    | `DB_SSL` | `true` (use `false` only with Render's *internal* URL if TLS errors appear) |
    | `JWT_SECRET`, `ADMIN_JWT_SECRET` | the two new secrets |
+   | `STORAGE_DIR` | the folder on your disk for uploaded files, e.g. `/var/data` (see step 4) |
    | `CORS_ORIGIN` | your website address, e.g. `https://dhaka-drainage.vercel.app` (comma-separate several) |
    | `GMAIL_USER`, `GMAIL_PASSWORD` | the Gmail address and App Password |
    | `FRONTEND_URL` | your website address; used for links in emails (reset, confirm, notifications) |
@@ -64,17 +78,22 @@ nothing to run by hand.
    | `ANTHROPIC_API_KEY` | optional: turns on the AI report helper |
    | `REQUIRE_EMAIL_VERIFICATION` | `true` (default) makes citizens confirm their email before reporting |
    | `ESCALATION_ENABLED` | `true` (default) raises overdue complaints and reminds engineers |
+   | `FLOOD_WARNINGS_ENABLED` | `true` (default) checks the rain forecast every hour and warns people near areas likely to flood |
    | `PUSHER_*` | optional; leave unset to skip browser push |
 
    Don't set `PORT`: Render provides it, and the API reads it.
    Leave `TYPEORM_SYNC` unset. In production the schema is managed only by migrations.
 
-4. **Uploaded photos need a persistent disk.** Complaint photos, repair photos and admin
-   photos are saved in `Backend/uploads`, and officers' NID scans in `Backend/private`.
-   A plain web service loses these files on every deploy. Add a **Disk** (Render: Settings →
-   Disks) mounted at `/opt/render/project/src/Backend/uploads`, plus a second one (or a
-   symlink) for `private`. On a VPS, keep those folders outside the deploy directory and back
-   them up.
+4. **Uploaded files need a persistent disk** (paid plans only). Without one, every deploy
+   deletes them. All uploads live in one folder, so one disk is enough:
+
+   - Render: your service → **Disks** → add a disk with mount path `/var/data`.
+   - Set `STORAGE_DIR` to that same path, `/var/data`.
+
+   The API creates the rest: `uploads/` for complaint, repair and profile photos, and
+   `private/` for officers' ID scans, which are never served publicly. If the folder can't be
+   written to, the API stops at start-up and says so in the log. On a free plan, leave
+   `STORAGE_DIR` unset. On a VPS, use a folder outside the deploy directory and back it up.
 5. Deploy. Open `https://<your-api>.onrender.com/health`. You should see
    `{"status":"ok","database":"up",…}`.
 
@@ -89,7 +108,7 @@ nothing to run by hand.
    | `NEXT_PUBLIC_API_ENDPOINT` | the API address, e.g. `https://<your-api>.onrender.com`, with no trailing slash |
    | `NEXT_PUBLIC_PUSHER_INSTANCE_ID` | optional |
 
-4. Deploy. Then add the Vercel address to the API's `CORS_ORIGIN` and redeploy the API.
+4. Deploy. Then set the API's `CORS_ORIGIN` and `FRONTEND_URL` to the Vercel address and redeploy the API.
 
 > `NEXT_PUBLIC_…` values are built into the website when it is built. If you change one,
 > redeploy the website.
@@ -131,11 +150,13 @@ Copy `.next/static` to `.next/standalone/.next/static` and `public` to
 
 ## 5. First run
 
-1. Open the website → **Sign up → Admin**. The very first admin account can be created
-   without signing in. After that, only admins can add admins.
-2. As the admin, add field engineers (**Engineers**) and check **Zone officers**.
+1. **Do this straight after deploying.** Open the website → **Sign up → Admin**. The very first
+   admin account can be created without signing in, by anyone who opens the site. Its email
+   must end in `@citycorporation.bd`. After that, only admins can add admins.
+2. As the admin, add field engineers (**Engineers**) and check **Zone officers**. Officers who
+   sign up on the website can't sign in until an admin approves them there.
 3. Report a test problem as a citizen, assign it as an officer, and resolve it as an
-   engineer. Check that photos still load after the API restarts (that proves the disk works).
+   engineer. Check that photos still load after you redeploy the API (that proves the disk works).
 
 ## 6. Updating the app later
 
@@ -165,10 +186,15 @@ npx typeorm -d dist/database/data-source.js migration:run --fake
 
 Run this with that database's settings in the environment.
 
+Moving uploaded files too? Copy `Backend/storage` to the new `STORAGE_DIR`. Versions before
+`STORAGE_DIR` kept them in `Backend/uploads` and `Backend/private`: move those two folders into
+the storage folder.
+
 ## 8. Security checklist
 
 - [ ] New, long, random `JWT_SECRET` and `ADMIN_JWT_SECRET` (different from each other).
-- [ ] `.env` files and `Backend/private/` are **not** in git (`.gitignore` already covers them).
+- [ ] The first admin account was created by you.
+- [ ] `.env` files and `Backend/storage/` are **not** in git (`.gitignore` already covers them).
 - [ ] `CORS_ORIGIN` lists only your website's address.
 - [ ] `TYPEORM_SYNC` is unset in production.
 - [ ] HTTPS on both the API and the website (Render and Vercel provide it).

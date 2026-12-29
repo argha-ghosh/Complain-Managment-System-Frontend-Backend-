@@ -120,8 +120,8 @@ function Workspace({ role, children }: { role: Role; children: ReactNode }) {
                 <footer className="px-6 py-5 text-xs text-slate-500 border-t border-slate-200 flex flex-wrap justify-between gap-2">
                     <span>© {new Date().getFullYear()} Dhaka Road &amp; Drainage Issue Reporting System</span>
                     <span className="flex gap-4">
-                        <Link href="/" className="hover:text-slate-700">{t("Public site")}</Link>
-                        <Link href="/About" className="hover:text-slate-700">{t("About")}</Link>
+                        <Link href="/" className="tap hover:text-slate-700">{t("Public site")}</Link>
+                        <Link href="/About" className="tap hover:text-slate-700">{t("About")}</Link>
                     </span>
                 </footer>
             </div>

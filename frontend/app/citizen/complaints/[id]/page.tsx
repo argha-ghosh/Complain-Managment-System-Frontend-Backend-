@@ -78,7 +78,7 @@ export default function CitizenComplaintPage() {
     return (
         <PageShell width="max-w-3xl">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <Link href="/citizen/dashboard" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
+                <Link href="/citizen/dashboard" className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
                     <ArrowLeft className="w-4 h-4" /> My complaints
                 </Link>
                 <Link href={`/citizen/complaints/${id}/receipt`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">

@@ -18,6 +18,10 @@ const CHATTOGRAM = { s: 22.2, n: 22.47, w: 91.72, e: 91.9 };
 const inBox = (b: typeof DHAKA, lat: number, lng: number) =>
   lat >= b.s && lat <= b.n && lng >= b.w && lng <= b.e;
 
+/** Roughly inside one of the cities the site covers. */
+export const inServiceArea = (lat: number, lng: number) =>
+  inBox(DHAKA, lat, lng) || inBox(CHATTOGRAM, lat, lng);
+
 /**
  * Spelling-tolerant key for a place name. Bangla names are written many ways
  * in English (Kamrangirchar/Kamrangirchor, Gosaildanga/Gosaildangga,

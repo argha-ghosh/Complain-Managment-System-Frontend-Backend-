@@ -32,7 +32,7 @@ export default function EngineerDetailPage() {
 
     return (
         <PageShell width="max-w-4xl">
-            <Link href="/admin/engineers" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 mb-6">
+            <Link href="/admin/engineers" className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 mb-6">
                 <ArrowLeft className="w-4 h-4" /> All engineers
             </Link>
             <Alert kind="error">{error}</Alert>

@@ -50,7 +50,7 @@ export function Card({ children, className = "", interactive = false }: { childr
 
 export function CardTitle({ children, icon, action }: { children: ReactNode; icon?: ReactNode; action?: ReactNode }) {
     return (
-        <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
             <h2 className="flex items-center gap-2 text-base font-bold [&>svg]:w-[18px] [&>svg]:h-[18px] [&>svg]:text-slate-400">
                 {icon}
                 {children}

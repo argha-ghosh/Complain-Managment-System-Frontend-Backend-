@@ -146,7 +146,7 @@ export function SegmentedBar({ parts }: { parts: { label: string; value: number;
                     <div key={p.label} title={`${p.label}: ${p.value} (${Math.round((p.value / total) * 100)}%)`} style={{ flexGrow: p.value, background: p.color }} />
                 ))}
             </div>
-            <ul className="mt-4 grid grid-cols-2 gap-3">
+            <ul className="mt-4 grid min-[360px]:grid-cols-2 gap-3">
                 {parts.map((p) => (
                     <li key={p.label} className="flex items-center gap-2 text-sm">
                         <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: p.color }} aria-hidden />

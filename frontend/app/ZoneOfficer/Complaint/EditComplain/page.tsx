@@ -113,7 +113,7 @@ export default function Complaints() {
                 eyebrow="Zone officer"
                 icon={<MapPin />}
                 title="Field reports"
-                subtitle="Problems logged by zone officers. Update their status or remove them."
+                subtitle="Update or remove your own reports. You can view a colleague's by their officer ID."
                 action={<ButtonLink href="/ZoneOfficer/Complaint/CreateComplain"><FilePlus2 /> New report</ButtonLink>}
             />
 
@@ -156,23 +156,26 @@ export default function Complaints() {
                                     </div>
                                     <StatusBadge status={item.status} />
                                 </div>
-                                <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                                    <Select
-                                        aria-label={`Status for report ${item.complaintId}`}
-                                        value={selectedStatus[item.complaintId] || item.status}
-                                        onChange={(e) => setSelectedStatus((prev) => ({ ...prev, [item.complaintId]: e.target.value }))}
-                                        className="w-44"
-                                    >
-                                        <option value="Pending">Pending</option>
-                                        <option value="In Progress">In Progress</option>
-                                        <option value="Resolved">Resolved</option>
-                                        <option value="Rejected">Rejected</option>
-                                    </Select>
-                                    <Button onClick={() => updateStatus(item.complaintId)}>Update status</Button>
-                                    <Button variant="danger" onClick={() => deleteComplaint(item.complaintId)} className="ml-auto">
-                                        <Trash2 /> Delete
-                                    </Button>
-                                </div>
+                                {/* Colleagues' reports are view-only */}
+                                {item.zoneOfficerId === me?.id && (
+                                    <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                                        <Select
+                                            aria-label={`Status for report ${item.complaintId}`}
+                                            value={selectedStatus[item.complaintId] || item.status}
+                                            onChange={(e) => setSelectedStatus((prev) => ({ ...prev, [item.complaintId]: e.target.value }))}
+                                            className="w-44"
+                                        >
+                                            <option value="Pending">Pending</option>
+                                            <option value="In Progress">In Progress</option>
+                                            <option value="Resolved">Resolved</option>
+                                            <option value="Rejected">Rejected</option>
+                                        </Select>
+                                        <Button onClick={() => updateStatus(item.complaintId)}>Update status</Button>
+                                        <Button variant="danger" onClick={() => deleteComplaint(item.complaintId)} className="ml-auto">
+                                            <Trash2 /> Delete
+                                        </Button>
+                                    </div>
+                                )}
                             </Card>
                         </li>
                     ))}

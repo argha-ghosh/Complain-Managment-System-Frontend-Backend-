@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AnyUserGuard, type ActorRequest } from '../activity/any-user.guard';
+import { FloodForecastService } from './flood-forecast.service';
 import { WaterlogService } from './waterlog.service';
 import {
   HotspotQueryDto,
@@ -22,7 +23,10 @@ import {
 /** Live waterlogging map: anyone can look, signed-in people can report. */
 @Controller('waterlog')
 export class WaterlogController {
-  constructor(private readonly waterlog: WaterlogService) {}
+  constructor(
+    private readonly waterlog: WaterlogService,
+    private readonly floods: FloodForecastService,
+  ) {}
 
   @Get()
   live() {
@@ -32,6 +36,12 @@ export class WaterlogController {
   @Get('hotspots')
   hotspots(@Query() q: HotspotQueryDto) {
     return this.waterlog.hotspots(q.days ?? 30);
+  }
+
+  /** Areas at risk of flooding in the next 24 hours */
+  @Get('forecast')
+  forecast() {
+    return this.floods.current();
   }
 
   // 20 reports a minute per IP is plenty for real use
