@@ -3,10 +3,7 @@ import type { Server } from 'socket.io';
 import type { Role } from '../activity/notification.entity';
 
 export type RealtimeEvent =
-  | 'notification'
-  | 'complaint:updated'
-  | 'chat:message'
-  | 'waterlog:changed';
+  'notification' | 'complaint:updated' | 'chat:message' | 'waterlog:changed';
 
 export const userRoom = (role: Role, id: number) => `u:${role}:${id}`;
 export const STAFF_ROOM = 'staff';
