@@ -1,8 +1,10 @@
-# Checks every push and pull request: lint, types, builds and the automated tests.
+# Checks pushes to main and every pull request: lint, types, builds and the automated tests.
 name: CI
 
+# Only main on push, so a pull request branch is not checked twice
 on:
   push:
+    branches: [main]
   pull_request:
 
 # Read-only: this workflow never writes to the repository
