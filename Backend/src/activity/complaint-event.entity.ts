@@ -36,7 +36,7 @@ export class ComplaintEventEntity {
   @Column({ type: 'text' })
   message!: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   actorRole?: Role;
 
   @Column({ nullable: true })

@@ -13,10 +13,7 @@ import type { Request } from 'express';
  * It is read when it is needed, because .env is loaded after the controllers.
  */
 export type StorageFolder =
-  | 'uploads'
-  | 'uploads/complaints'
-  | 'uploads/repairs'
-  | 'private/nid';
+  'uploads' | 'uploads/complaints' | 'uploads/repairs' | 'private/nid';
 
 const FOLDERS: StorageFolder[] = [
   'uploads',

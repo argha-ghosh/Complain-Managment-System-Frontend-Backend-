@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
@@ -168,7 +169,6 @@ export async function smsCode(
   citizenId: number,
   purpose: 'verify_phone' | 'sms_login',
 ) {
-  const { createHash } = await import('crypto');
   const rows = await db.query(
     `SELECT id, "codeHash" FROM auth_token WHERE role = 'citizen' AND "userId" = $1 AND purpose = $2 AND "usedAt" IS NULL ORDER BY id DESC LIMIT 1`,
     [citizenId, purpose],
