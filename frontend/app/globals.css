@@ -230,6 +230,12 @@
   body {
     @apply bg-slate-50 text-slate-800 font-sans transition-colors duration-300;
     -webkit-font-smoothing: antialiased;
+    /* A pasted link or long email wraps instead of widening the page */
+    overflow-wrap: break-word;
+  }
+  /* Without this, one long unbroken line stretches a phone's single column past the screen */
+  .grid > * {
+    min-width: 0;
   }
   ::selection {
     @apply bg-brand-200 text-brand-950;
@@ -243,6 +249,25 @@
   /* Underlined links in running text */
   .prose-link {
     @apply underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600;
+  }
+}
+
+/* Small text links get a finger-sized touch area on phones; nothing moves on screen */
+@utility tap {
+  position: relative;
+  @media (max-width: 640px) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -12px -8px;
+    }
+  }
+}
+
+/* iPhones zoom the whole page in when a field with smaller text is tapped */
+@media (pointer: coarse) and (max-width: 640px) {
+  input, select, textarea {
+    font-size: 16px;
   }
 }
 
@@ -313,3 +338,73 @@
     html, body { background: #fff !important; }
     .receipt { box-shadow: none !important; }
 }
+
+/* ── Illustrations (components/art) ───────────────────────────────────────
+   Original drawings coloured from these variables, so they follow the theme.
+   In dark mode the street turns to evening and the windows light up.       */
+:root {
+  --ill-sky: #d9ebe0; --ill-sun: #f8d77a; --ill-cloud: #ffffff;
+  --ill-far: #c6ddcf; --ill-far2: #b2d0bf;
+  --ill-b1: #f1e7d3; --ill-b2: #a9d1bb; --ill-b3: #e8bf9c; --ill-ledge: #cfc5b2;
+  --ill-win: #5f7f72; --ill-winlit: #f6dc8f; --ill-sign: #ffffff; --ill-tank: #7d9db3;
+  --ill-awn-a: #f2b705; --ill-awn-b: #d9503c; --ill-shop: #3b3833;
+  --ill-leaf: #188158; --ill-leaf2: #449a70; --ill-trunk: #7a5a42;
+  --ill-pole: #8d887e; --ill-wire: #5b5750;
+  --ill-walk: #e3e0d8; --ill-kerb: #b5b0a5; --ill-road: #3d3b37; --ill-mark: #f2b705; --ill-patch: #26251f;
+  --ill-hole: #1a1917; --ill-hole-in: #5b5850; --ill-water: #86bde6;
+  --ill-cone: #f47230; --ill-white: #ffffff; --ill-ink: #1d1c19; --ill-metal: #a39e93;
+  --ill-hat: #f2b705; --ill-hat-band: #d49d00; --ill-vest: #f47230; --ill-skin: #b97a52;
+  --ill-shirt: #2f6fb5; --ill-shirt2: #e8e2d4; --ill-pant: #34322d;
+  --ill-hood: #d9503c; --ill-hood2: #f2b705; --ill-hood3: #006a4e;
+  --ill-bus: #d9503c; --ill-bus2: #006a4e; --ill-buswin: #d4ebf7;
+  --ill-pin: #006a4e; --ill-card: #ffffff; --ill-card-edge: #e3e0d8; --ill-line: #e3e0d8; --ill-line-strong: #a39e93;
+  --ill-tile: #eef6f1; --ill-block: #d6ebdf; --ill-street: #ffffff; --ill-glass: rgb(255 255 255 / 0.7);
+}
+.dark {
+  --ill-sky: #1b3329; --ill-sun: #efe3bd; --ill-cloud: #2b3d35;
+  --ill-far: #1f3a2f; --ill-far2: #244437;
+  --ill-b1: #3b362d; --ill-b2: #23463a; --ill-b3: #4b3a2d; --ill-ledge: #2a2722;
+  --ill-win: #262a27; --ill-winlit: #f2c96d; --ill-sign: #e9e6df; --ill-tank: #3f5868;
+  --ill-shop: #0e0d0c; --ill-leaf: #0f6a48; --ill-leaf2: #1b7f57; --ill-trunk: #57402e;
+  --ill-pole: #6e695f; --ill-wire: #918b80;
+  --ill-walk: #34322d; --ill-kerb: #46433d; --ill-road: #151413; --ill-patch: #0a0a09;
+  --ill-hole: #050505; --ill-hole-in: #2c2a26; --ill-water: #3d79a8;
+  --ill-white: #ece9e2; --ill-ink: #0f0f0e; --ill-pant: #1f1e1b; --ill-shirt2: #b2aca1;
+  --ill-buswin: #f2c96d; --ill-pin: #2aa678;
+  --ill-card: #2a2925; --ill-card-edge: #403d38; --ill-line: #403d38; --ill-line-strong: #6e695f;
+  --ill-tile: color-mix(in oklab, var(--color-brand-500) 12%, transparent);
+  --ill-block: #24443a; --ill-street: #34322d; --ill-glass: rgb(255 255 255 / 0.08);
+}
+.ill .il-sun { fill: var(--ill-sun); } .ill .il-cloud { fill: var(--ill-cloud); }
+.ill .il-far { fill: var(--ill-far); } .ill .il-far2 { fill: var(--ill-far2); }
+.ill .il-b1 { fill: var(--ill-b1); } .ill .il-b2 { fill: var(--ill-b2); } .ill .il-b3 { fill: var(--ill-b3); }
+.ill .il-ledge { fill: var(--ill-ledge); } .ill .il-win { fill: var(--ill-win); } .ill .il-winlit { fill: var(--ill-winlit); }
+.ill .il-sign { fill: var(--ill-sign); } .ill .il-tank { fill: var(--ill-tank); }
+.ill .il-awn-a { fill: var(--ill-awn-a); } .ill .il-awn-b { fill: var(--ill-awn-b); } .ill .il-shop { fill: var(--ill-shop); }
+.ill .il-leaf { fill: var(--ill-leaf); } .ill .il-leaf2 { fill: var(--ill-leaf2); } .ill .il-trunk { fill: var(--ill-trunk); }
+.ill .il-pole { fill: var(--ill-pole); } .ill .il-walk { fill: var(--ill-walk); } .ill .il-kerb { fill: var(--ill-kerb); }
+.ill .il-road { fill: var(--ill-road); } .ill .il-mark { fill: var(--ill-mark); } .ill .il-patch { fill: var(--ill-patch); }
+.ill .il-hole { fill: var(--ill-hole); } .ill .il-hole-in { fill: var(--ill-hole-in); } .ill .il-water { fill: var(--ill-water); }
+.ill .il-cone { fill: var(--ill-cone); } .ill .il-white { fill: var(--ill-white); } .ill .il-ink { fill: var(--ill-ink); }
+.ill .il-metal { fill: var(--ill-metal); } .ill .il-hat { fill: var(--ill-hat); } .ill .il-hat-band { fill: var(--ill-hat-band); }
+.ill .il-vest { fill: var(--ill-vest); } .ill .il-skin { fill: var(--ill-skin); } .ill .il-shirt { fill: var(--ill-shirt); }
+.ill .il-pant { fill: var(--ill-pant); } .ill .il-hood { fill: var(--ill-hood); } .ill .il-hood2 { fill: var(--ill-hood2); }
+.ill .il-hood3 { fill: var(--ill-hood3); } .ill .il-bus { fill: var(--ill-bus); } .ill .il-bus2 { fill: var(--ill-bus2); }
+.ill .il-buswin { fill: var(--ill-buswin); } .ill .il-pin { fill: var(--ill-pin); } .ill .il-card { fill: var(--ill-card); }
+.ill .il-card-edge { stroke: var(--ill-card-edge); stroke-width: 1.5; }
+.ill .il-line { fill: var(--ill-line); } .ill .il-line-strong { fill: var(--ill-line-strong); }
+.ill .il-tile { fill: var(--ill-tile); } .ill .il-sky-fill { fill: var(--ill-sky); } .ill .il-block { fill: var(--ill-block); }
+.ill .il-glass { fill: var(--ill-glass); }
+.ill .il-pulse { fill: var(--ill-pin); opacity: 0.18; }
+.ill .il-text { fill: var(--ill-ink); font: 700 13px var(--font-body), ui-sans-serif, sans-serif; }
+.dark .ill .il-text { fill: var(--ill-white); }
+.ill .il-stroke-ink { stroke: var(--ill-ink); } .ill .il-stroke-metal { stroke: var(--ill-metal); }
+.ill .il-stroke-white { stroke: var(--ill-white); } .ill .il-stroke-wire { stroke: var(--ill-wire); }
+.ill .il-stroke-hole { stroke: var(--ill-hole); } .ill .il-stroke-cone { stroke: var(--ill-cone); }
+.ill .il-stroke-hood { stroke: var(--ill-hood); } .ill .il-stroke-hood2 { stroke: var(--ill-hood2); }
+.ill .il-stroke-shirt { stroke: var(--ill-shirt); } .ill .il-stroke-shirt2 { stroke: var(--ill-shirt2); }
+.ill .il-stroke-skin { stroke: var(--ill-skin); } .ill .il-stroke-vest { stroke: var(--ill-vest); }
+.ill .il-stroke-mark { stroke: var(--ill-mark); } .ill .il-stroke-pin { stroke: var(--ill-pin); }
+.ill .il-stroke-trunk { stroke: var(--ill-trunk); } .ill .il-stroke-street { stroke: var(--ill-street); }
+/* The dark-mode stroke for the phone/magnifier outline needs contrast against the tile */
+.dark .ill .il-stroke-ink { stroke: #6e695f; }

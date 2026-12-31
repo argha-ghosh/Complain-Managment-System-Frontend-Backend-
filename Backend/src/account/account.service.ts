@@ -16,7 +16,12 @@ import { AuthTokenEntity, type TokenPurpose } from './auth-token.entity';
 import { MailService, appUrl } from './mail.service';
 import { SecurityService } from './security.service';
 import { AuditService } from './audit.service';
-import { ROLE_LABEL, UsersService, type UserRecord } from './users.service';
+import {
+  PENDING_OFFICER_MESSAGE,
+  ROLE_LABEL,
+  UsersService,
+  type UserRecord,
+} from './users.service';
 import { issueSessionToken } from './session-tokens';
 import { SmsService, formatPhone } from './sms.service';
 import type { Role } from '../activity/notification.entity';
@@ -285,7 +290,7 @@ export class AccountService {
         idToken: credential,
         audience: process.env.GOOGLE_CLIENT_ID.trim(),
       });
-      payload = ticket.getPayload() as typeof payload;
+      payload = ticket.getPayload();
     } catch (err) {
       this.logger.warn(`Google token rejected: ${String(err)}`);
     }
@@ -308,6 +313,10 @@ export class AccountService {
         payload.email,
       );
       created = true;
+    }
+
+    if (user.pendingApproval) {
+      throw new ForbiddenException(PENDING_OFFICER_MESSAGE);
     }
 
     const settings = await this.security.settingsFor(role, user.id);

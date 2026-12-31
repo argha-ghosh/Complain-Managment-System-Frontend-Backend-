@@ -39,7 +39,7 @@ export default function ReceiptPage() {
     return (
         <PageShell width="max-w-xl">
             <div className="print:hidden flex flex-wrap items-center justify-between gap-3 mb-5">
-                <Link href={`/citizen/complaints/${id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
+                <Link href={`/citizen/complaints/${id}`} className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
                     <ArrowLeft className="w-4 h-4" /> Back to the complaint
                 </Link>
                 <div className="flex gap-2">
@@ -51,7 +51,7 @@ export default function ReceiptPage() {
             {!complaint && !error && <Card><EmptyState loading>Preparing the receipt…</EmptyState></Card>}
             {complaint && (
                 <Card className="receipt sm:!p-10 print:shadow-none print:ring-0">
-                    <div className="flex items-center justify-between gap-4 border-b border-dashed border-slate-300 pb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-dashed border-slate-300 pb-5">
                         <Logo />
                         <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">Receipt</span>
                     </div>
@@ -67,7 +67,7 @@ export default function ReceiptPage() {
                         <dt className="text-slate-500">Problem</dt>
                         <dd className="font-semibold text-slate-800">{complaint.title}</dd>
                         <dt className="text-slate-500">Where</dt>
-                        <dd className="text-slate-800">{complaint.ward}, {complaint.zone}, {complaint.corporation}</dd>
+                        <dd className="text-slate-800">{complaint.area ? `${complaint.area}, ` : ""}{complaint.ward}, {complaint.zone}, {complaint.corporation}</dd>
                         <dt className="text-slate-500">Reported</dt>
                         <dd className="text-slate-800">{formatDate(complaint.createdAt)}</dd>
                         <dt className="text-slate-500">Status</dt>

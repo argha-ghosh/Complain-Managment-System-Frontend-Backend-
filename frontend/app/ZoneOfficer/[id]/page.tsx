@@ -6,19 +6,22 @@ import { serverGet } from "@/lib/serverApi";
 import { Avatar, Badge, ButtonLink, Card, PageShell, formatDay } from "@/components/ui";
 import type { OfficerProfile } from "@/lib/types";
 
-type Officer = { id: number; name: string; email: string; nid: string };
+type Officer = { id: number; name: string; email: string; nid?: string };
 
 export default async function OfficerDetail({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     // GET /zone-officer/:id (sends the JWT from the `token` cookie)
     const officer = await serverGet<Officer>(`/zone-officer/${encodeURIComponent(id)}`);
     if (!officer) notFound();
+    // Officers can only change their own account, and only they see their NID here
+    const me = await serverGet<Officer>("/auth/me");
+    const isMe = me?.id === officer.id;
     // Work details are optional: null when the officer hasn't added them
     const profile = await serverGet<OfficerProfile>(`/zone-officer/officer/${officer.id}/profile`);
 
     return (
         <PageShell width="max-w-2xl">
-            <Link href="/ZoneOfficer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 mb-6">
+            <Link href="/ZoneOfficer" className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 mb-6">
                 <ArrowLeft className="w-4 h-4" /> All officers
             </Link>
 
@@ -31,7 +34,7 @@ export default async function OfficerDetail({ params }: { params: Promise<{ id: 
                     <dl className="mt-8 divide-y divide-slate-100">
                         <DetailRow icon={<Hash />} label="Officer ID" value={`#${officer.id}`} />
                         <DetailRow icon={<Mail />} label="Email" value={officer.email} />
-                        <DetailRow icon={<IdCard />} label="NID" value={officer.nid} />
+                        {isMe && <DetailRow icon={<IdCard />} label="NID" value={officer.nid} />}
                         {profile && (
                             <>
                                 <DetailRow icon={<BriefcaseBusiness />} label="Department" value={profile.department ?? "—"} />
@@ -41,12 +44,14 @@ export default async function OfficerDetail({ params }: { params: Promise<{ id: 
                         )}
                     </dl>
 
-                    <div className="mt-8 grid grid-cols-2 gap-3">
-                        <ButtonLink href={`/ZoneOfficer/EditOfficer?id=${officer.id}`}>
-                            <Pencil /> Edit
-                        </ButtonLink>
-                        <DeleteOfficerButton id={id} />
-                    </div>
+                    {isMe && (
+                        <div className="mt-8 grid grid-cols-2 gap-3">
+                            <ButtonLink href="/ZoneOfficer/EditOfficer">
+                                <Pencil /> Edit
+                            </ButtonLink>
+                            <DeleteOfficerButton id={String(officer.id)} />
+                        </div>
+                    )}
                 </div>
             </Card>
         </PageShell>
@@ -60,7 +65,7 @@ function DetailRow({ icon, label, value }: { icon: React.ReactNode; label: strin
                 {icon}
                 {label}
             </dt>
-            <dd className="text-sm font-semibold text-slate-800 truncate">{value}</dd>
+            <dd className="text-sm font-semibold text-slate-800 min-w-0 break-words text-right">{value}</dd>
         </div>
     );
 }

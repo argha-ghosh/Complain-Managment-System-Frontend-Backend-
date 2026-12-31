@@ -18,6 +18,7 @@ import {
 } from '../common/geo';
 import { RealtimeService } from '../realtime/realtime.service';
 import type { Actor } from '../activity/any-user.guard';
+import { DEPTH_RANK, groupReports } from './flood-risk';
 
 /** A spot stays on the live map this long after the last "still flooded" */
 export const WATERLOG_HOURS = 3;
@@ -27,8 +28,6 @@ export const SAME_SPOT_M = 60;
 const GONE_VOTES_TO_CLEAR = 2;
 /** Hotspots: reports within this distance of a group's centre join that group */
 const HOTSPOT_RADIUS_M = 100;
-
-const DEPTH_RANK: Record<Depth, number> = { ankle: 1, knee: 2, waist: 3 };
 
 type PublicSpot = {
   id: number;
@@ -224,66 +223,15 @@ export class WaterlogService {
         createdAt: true,
       },
     });
-    // Grouped by distance, not a fixed grid, so close reports are never split by a grid line
-    const groups: {
-      lat: number;
-      lng: number;
-      reports: number;
-      days: Set<string>;
-      worst: Depth;
-      areas: Map<string, number>;
-      last: Date;
-    }[] = [];
-    // Oldest first, so groups settle around where flooding keeps coming back
-    rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-    for (const r of rows) {
-      let c = groups
-        .map((g) => ({
-          g,
-          m: metresBetween(
-            r.latitude,
-            r.longitude,
-            g.lat / g.reports,
-            g.lng / g.reports,
-          ),
-        }))
-        .filter((x) => x.m <= HOTSPOT_RADIUS_M)
-        .sort((a, b) => a.m - b.m)[0]?.g;
-      if (!c) {
-        c = {
-          lat: 0,
-          lng: 0,
-          reports: 0,
-          days: new Set(),
-          worst: r.depth,
-          areas: new Map(),
-          last: r.createdAt,
-        };
-        groups.push(c);
-      }
-      c.lat += r.latitude;
-      c.lng += r.longitude;
-      c.reports += 1;
-      // Dhaka date, so a night's flooding counts as one day
-      c.days.add(
-        new Date(r.createdAt.getTime() + 6 * 3_600_000)
-          .toISOString()
-          .slice(0, 10),
-      );
-      if (DEPTH_RANK[r.depth] > DEPTH_RANK[c.worst]) c.worst = r.depth;
-      if (r.area) c.areas.set(r.area, (c.areas.get(r.area) ?? 0) + 1);
-      if (r.createdAt > c.last) c.last = r.createdAt;
-    }
-    return groups
-      .map((c) => ({
-        latitude: c.lat / c.reports,
-        longitude: c.lng / c.reports,
-        reports: c.reports,
-        floodedDays: c.days.size,
-        worstDepth: c.worst,
-        area:
-          [...c.areas.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
-        lastFlooded: c.last,
+    return groupReports(rows, HOTSPOT_RADIUS_M)
+      .map((g) => ({
+        latitude: g.latitude,
+        longitude: g.longitude,
+        reports: g.reports,
+        floodedDays: g.floodedDays,
+        worstDepth: g.worstDepth,
+        area: g.area,
+        lastFlooded: g.lastFlooded,
       }))
       .sort(
         (a, b) =>

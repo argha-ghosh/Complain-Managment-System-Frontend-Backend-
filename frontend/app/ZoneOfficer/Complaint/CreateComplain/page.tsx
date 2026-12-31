@@ -6,7 +6,6 @@ import Link from "next/link";
 import { FilePlus2, ListChecks } from "lucide-react";
 import { Alert, Button, ButtonLink, Card, Field, Input, PageHeader, PageShell, TextArea } from "@/components/ui";
 import api, { apiErrorMessage } from "@/lib/api";
-import { useSessionUser } from "@/lib/useSession";
 
 const ZoneOfficerHomeSchema = z.object({
     zoneName: z
@@ -27,21 +26,14 @@ const ZoneOfficerHomeSchema = z.object({
             /^[a-zA-Z0-9\s.,!?]+$/,
             "Description can only contain letters, numbers, spaces and . , ! ?",
         ),
-    // Status is not sent: the backend always creates complaints as "Pending"
-    zoneOfficerId: z
-        .number({ message: "Zone officer ID is required" })
-        .min(1, "Zone officer ID is required")
-        .int("Must be a whole number"),
+    // Status and officer are not sent: the backend files every report as "Pending"
+    // under the signed-in officer
 });
 
 export default function ZoneOfficerHomeForm() {
     const [zoneName, setZoneName] = useState<string>("");
     const [areaName, setAreaName] = useState<string>("");
     const [description, setDescription] = useState<string>("");
-    // Defaults to the logged-in officer until something is typed
-    const me = useSessionUser();
-    const [typedOfficerId, setZoneOfficerId] = useState<number | null>(null);
-    const zoneOfficerId = typedOfficerId ?? me?.id ?? 0;
     const [error, setError] = useState<string>("");
     const [success, setSuccess] = useState<string>("");
     const [loading, setLoading] = useState<boolean>(false);
@@ -55,7 +47,6 @@ export default function ZoneOfficerHomeForm() {
             zoneName,
             areaName,
             description,
-            zoneOfficerId,
         });
 
         if (!result.success) {
@@ -108,16 +99,11 @@ export default function ZoneOfficerHomeForm() {
                             maxLength={100}
                         />
                     </Field>
-                    <div className="grid sm:grid-cols-2 gap-4">
-                        <Field label="Status">
-                            <div className="h-11 flex items-center gap-2 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 text-sm text-slate-500">
-                                <span className="w-2 h-2 rounded-full bg-amber-500" /> Pending (set automatically)
-                            </div>
-                        </Field>
-                        <Field label="Zone officer ID" hint="Filled in with your own ID">
-                            <Input type="number" value={zoneOfficerId || ""} onChange={(e) => setZoneOfficerId(Number(e.target.value))} min={1} />
-                        </Field>
-                    </div>
+                    <Field label="Status" hint="The report is filed under your name">
+                        <div className="h-11 flex items-center gap-2 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 text-sm text-slate-500">
+                            <span className="w-2 h-2 rounded-full bg-amber-500" /> Pending (set automatically)
+                        </div>
+                    </Field>
                     <Alert kind="error">{error}</Alert>
                     <Alert kind="success">
                         {success}

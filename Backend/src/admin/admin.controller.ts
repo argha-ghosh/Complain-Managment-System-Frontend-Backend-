@@ -42,6 +42,7 @@ import { AdminLoginDTO } from './DTO/AdminLoginDTO';
 import { Audited, bodyField, param } from '../account/audited';
 import { AuthThrottle, MailThrottle } from '../common/throttle';
 import { cleanUploadedImage } from '../common/image';
+import { saveTo, storagePath } from '../common/storage';
 type AdminRequest = Request & { user: { id: number; email: string } };
 
 // Admins may change only their own account and profile
@@ -53,7 +54,7 @@ function assertSelf(req: AdminRequest, id: number) {
 
 const photoUpload = FileInterceptor('file', {
   storage: diskStorage({
-    destination: './uploads',
+    destination: saveTo('uploads'),
     filename: (req, file, cb) => {
       cb(
         null,
@@ -115,7 +116,7 @@ export class AdminController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
-        destination: './uploads',
+        destination: saveTo('uploads'),
         filename: (req, file, cb) => {
           cb(null, Date.now() + '-' + file.originalname);
         },
@@ -198,11 +199,7 @@ export class AdminController {
       file.filename,
     );
     if (previous) {
-      fs.rm(
-        path.join('./uploads', path.basename(previous)),
-        { force: true },
-        () => undefined,
-      );
+      fs.rm(storagePath('uploads', previous), { force: true }, () => undefined);
     }
     return { message: 'Photo updated', filename: file.filename };
   }
@@ -293,7 +290,7 @@ export class AdminController {
   getImage(@Param('name') name: string, @Res() res: Response) {
     // Sanitize filename to prevent path traversal (e.g. ../../.env)
     const safeFilename = path.basename(name);
-    return res.sendFile(safeFilename, { root: './uploads' });
+    return res.sendFile(safeFilename, { root: storagePath('uploads') });
   }
 
   // Mail

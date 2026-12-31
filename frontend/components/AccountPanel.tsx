@@ -197,8 +197,8 @@ export default function AccountPanel() {
                         <Alert kind="error">{pwError}</Alert>
                         <Button type="submit" loading={saving}>{info.hasPassword ? "Change password" : "Set password"}</Button>
                     </form>
-                    <div className="rounded-xl ring-1 ring-red-200 bg-red-50/40 p-4 flex items-center gap-3">
-                        <div className="flex-1">
+                    <div className="rounded-xl ring-1 ring-red-200 bg-red-50/40 p-4 flex flex-wrap items-center gap-3">
+                        <div className="flex-1 min-w-48">
                             <p className="font-semibold">Lost a phone or used a shared computer?</p>
                             <p className="text-sm text-slate-500">Sign out every device at once.</p>
                         </div>

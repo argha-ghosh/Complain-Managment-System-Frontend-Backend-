@@ -5,16 +5,16 @@ import { useEffect, useState } from "react";
 import { ArrowRight, BarChart3, ClipboardList, HardHat, Landmark, Mail, ScrollText, ShieldCheck, Star, MapPinned, Map as MapIcon } from "lucide-react";
 import api, { apiErrorMessage } from "@/lib/api";
 import { useSessionUser } from "@/lib/useSession";
-import type { CitizenComplaint } from "@/lib/types";
+import type { CitizenComplaint, ZoneOfficer } from "@/lib/types";
 import { Alert, Card, CardTitle, IconTile, PageHeader, PageShell, StatCard, StatusBadge, formatDate } from "@/components/ui";
 
-type Overview = { admins: number; officers: number; engineers: number; complaints: CitizenComplaint[] };
+type Overview = { admins: number; officers: number; waiting: number; engineers: number; complaints: CitizenComplaint[] };
 
 const SECTIONS = [
     { href: "/admin/complaints", Icon: ClipboardList, tone: "brand" as const, title: "Citizen complaints", text: "Review complaints, change status and assign engineers." },
     { href: "/admin/analytics", Icon: BarChart3, tone: "indigo" as const, title: "Analytics", text: "Charts by month, zone and priority; engineer performance." },
     { href: "/map", Icon: MapIcon, tone: "brand" as const, title: "Problem map", text: "Every pinned complaint on a map of Dhaka." },
-    { href: "/admin/officers", Icon: ShieldCheck, tone: "sky" as const, title: "Zone officers", text: "Add and remove zone officer accounts." },
+    { href: "/admin/officers", Icon: ShieldCheck, tone: "sky" as const, title: "Zone officers", text: "Approve, add and remove zone officer accounts." },
     { href: "/admin/zones", Icon: MapPinned, tone: "sky" as const, title: "Zone roster", text: "Record which officer covers which zone." },
     { href: "/admin/engineers", Icon: HardHat, tone: "amber" as const, title: "Field engineers", text: "Register engineers who carry out repairs." },
     { href: "/admin/admins", Icon: Landmark, tone: "indigo" as const, title: "Admins", text: "Manage administrator accounts." },
@@ -38,11 +38,14 @@ export default function AdminDashboard() {
     useEffect(() => {
         Promise.all([
             api.get("/admin/getAllAdmin"),
-            api.get("/zone-officer/all"),
+            api.get<ZoneOfficer[]>("/zone-officer/all"),
             api.get("/field-engineer/all"),
             api.get<CitizenComplaint[]>("/citizen/complaints/all"),
         ])
-            .then(([a, o, e, c]) => setData({ admins: a.data.length, officers: o.data.length, engineers: e.data.length, complaints: c.data }))
+            .then(([a, o, e, c]) => {
+                const waiting = o.data.filter((x) => x.pendingApproval).length;
+                setData({ admins: a.data.length, officers: o.data.length - waiting, waiting, engineers: e.data.length, complaints: c.data });
+            })
             .catch((err) => setError(apiErrorMessage(err, "Could not load the overview.")));
     }, []);
 
@@ -56,6 +59,12 @@ export default function AdminDashboard() {
         <PageShell>
             <PageHeader eyebrow="Administrator" icon={<Landmark />} title="Overview" subtitle={name ? `Signed in as ${name}` : undefined} />
             <Alert kind="error">{error}</Alert>
+            {!!data?.waiting && (
+                <Alert kind="info">
+                    {data.waiting === 1 ? "1 zone officer is" : `${data.waiting} zone officers are`} waiting for approval.{" "}
+                    <Link href="/admin/officers" className="font-semibold underline">Review</Link>
+                </Alert>
+            )}
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 my-8">
                 <StatCard icon={<ClipboardList />} label="Open complaints" value={data ? open : "…"} tone="amber" />

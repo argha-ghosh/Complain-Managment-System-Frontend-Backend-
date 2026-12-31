@@ -12,21 +12,22 @@ export default function DeleteOfficerButton({ id }: { id: string }) {
     const [loading, setLoading] = useState(false);
 
     async function handleDelete() {
-        if (!(await confirmDialog({ title: "Delete this officer?", message: "Their account and the complaints they filed are deleted. This cannot be undone.", confirmLabel: "Delete officer", danger: true }))) return;
+        if (!(await confirmDialog({ title: "Delete your account?", message: "Your account and the complaints you filed are deleted. This cannot be undone.", confirmLabel: "Delete my account", danger: true }))) return;
         setLoading(true);
         api.delete(`/zone-officer/delete-zone-officer/${id}`)
             .then(() => {
                 // Deleted your own account → log out
                 if (String(getSessionUser()?.id) === id) {
                     clearSession();
-                    window.location.href = "/login?role=zone_officer";
+                    router.replace("/login?role=zone_officer");
+                    router.refresh();
                     return;
                 }
                 router.push("/ZoneOfficer");
                 router.refresh();
             })
             .catch((error) => {
-                toast.error(apiErrorMessage(error, "Failed to delete officer. Please try again."));
+                toast.error(apiErrorMessage(error, "Couldn't delete your account. Please try again."));
                 setLoading(false);
             });
     }

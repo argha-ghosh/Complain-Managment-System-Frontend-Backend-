@@ -23,6 +23,53 @@ export type Hotspot = {
     lastFlooded: string;
 };
 
+/** What the waterlogging map shows */
+export type MapMode = "live" | "forecast" | "hotspots";
+
+export type RiskLevel = "likely" | "possible";
+
+/** An area that flooded before and may flood in the next 24 hours */
+export type AreaRisk = {
+    latitude: number;
+    longitude: number;
+    area: string | null;
+    level: RiskLevel;
+    floodedDays: number;
+    worstDepth: Depth;
+    lastFlooded: string;
+    /** Forecast rain in the wettest 3 hours, and when they start */
+    rainMm: number;
+    rainAt: string;
+    chance: number | null;
+    /** Rain in 3 hours that usually floods this area */
+    triggerMm: number;
+    /** The trigger comes from this area's own floods, not a default */
+    learned: boolean;
+};
+
+export type FloodOutlook = {
+    available: boolean;
+    updatedAt: string | null;
+    rain: { totalMm: number; peakMm: number; peakAt: string; chance: number | null } | null;
+    checked: number;
+    areas: AreaRisk[];
+};
+
+/** Warm colours, so a forecast is never mistaken for water that is there now (blue). */
+export const RISK_INFO: Record<RiskLevel, { label: string; color: string }> = {
+    likely: { label: "Likely to flood", color: "#dc2626" },
+    possible: { label: "May flood", color: "#f59e0b" },
+};
+
+/** "around 4 pm today", always in Dhaka time */
+export function dhakaWhen(iso: string, now = Date.now()): string {
+    const at = new Date(iso);
+    if (at.getTime() <= now) return "now";
+    const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+    const clock = at.toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka", hour: "numeric", hour12: true }).toLowerCase();
+    return `around ${clock} ${day(at) === day(new Date(now)) ? "today" : "tomorrow"}`;
+}
+
 /** Deeper water = darker blue (one hue, light to dark). */
 export const DEPTH_INFO: Record<Depth, { label: string; short: string; meaning: string; color: string; rank: number }> = {
     ankle: { label: "Ankle-deep", short: "Ankle", meaning: "Walkable, slow traffic", color: "#60a5fa", rank: 1 },

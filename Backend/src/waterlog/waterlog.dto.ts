@@ -24,7 +24,7 @@ export class ReportWaterlogDto {
   @Max(180)
   longitude!: number;
 
-  @IsIn(DEPTHS as unknown as string[], {
+  @IsIn(DEPTHS, {
     message: 'Choose how deep the water is: ankle, knee or waist.',
   })
   depth!: Depth;
@@ -41,7 +41,7 @@ export class WaterlogVoteDto {
 
   /** With "still": the depth now, if it changed */
   @IsOptional()
-  @IsIn(DEPTHS as unknown as string[])
+  @IsIn(DEPTHS)
   depth?: Depth;
 }
 

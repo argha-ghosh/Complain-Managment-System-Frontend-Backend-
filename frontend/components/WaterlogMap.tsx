@@ -4,15 +4,16 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
 import { DHAKA, type LatLng } from "@/components/maps";
-import { DEPTH_INFO, timeAgo, type Hotspot, type WaterSpot } from "@/lib/waterlog";
+import { DEPTH_INFO, RISK_INFO, dhakaWhen, timeAgo, type AreaRisk, type Hotspot, type MapMode, type WaterSpot } from "@/lib/waterlog";
 
 const TILES = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 type Props = {
-    mode: "live" | "hotspots";
+    mode: MapMode;
     spots: WaterSpot[];
     hotspots: Hotspot[];
+    risks: AreaRisk[];
     /** When set, tapping the map places this pin (reporting a spot) */
     picking: boolean;
     pick: LatLng | null;
@@ -30,8 +31,8 @@ function line(parent: HTMLElement, cls: string, text: string) {
     parent.append(p);
 }
 
-/** Live flooded spots (dots) or repeat-flooding hotspots (rings sized by flooded days). */
-export default function WaterlogMap({ mode, spots, hotspots, picking, pick, onPick, selected, onSelect, focus }: Props) {
+/** Live flooded spots (dots), areas at risk (shaded circles) or repeat-flooding hotspots (rings sized by flooded days). */
+export default function WaterlogMap({ mode, spots, hotspots, risks, picking, pick, onPick, selected, onSelect, focus }: Props) {
     const box = useRef<HTMLDivElement>(null);
     const map = useRef<LeafletMap | null>(null);
     const layer = useRef<LayerGroup | null>(null);
@@ -106,6 +107,22 @@ export default function WaterlogMap({ mode, spots, hotspots, picking, pick, onPi
                 dot.addTo(group);
                 points.push([s.latitude, s.longitude]);
             }
+        } else if (mode === "forecast") {
+            // Likely areas last, so they sit on top
+            for (const r of [...risks].reverse()) {
+                const { color, label } = RISK_INFO[r.level];
+                // The shaded circle is the area; the dot keeps it visible when zoomed out
+                const zone = leaflet.circle([r.latitude, r.longitude], { radius: 500, color, weight: 1.5, fillColor: color, fillOpacity: 0.18 });
+                const dot = leaflet.circleMarker([r.latitude, r.longitude], { radius: r.level === "likely" ? 10 : 8, color: "#ffffff", weight: 2, fillColor: color, fillOpacity: 1 });
+                const el = document.createElement("div");
+                el.className = "min-w-40";
+                line(el, "text-[11px] font-semibold uppercase tracking-wide text-slate-400", "Next 24 hours");
+                line(el, "font-bold text-slate-900", `${label}${r.area ? ` · ${r.area}` : ""}`);
+                line(el, "text-xs text-slate-600", `${Math.round(r.rainMm)} mm of rain in 3 hours, ${dhakaWhen(r.rainAt, now)}`);
+                line(el, "text-xs text-slate-500 mt-1", `Flooded on ${r.floodedDays} ${r.floodedDays === 1 ? "day" : "days"} in the past year`);
+                for (const shape of [zone, dot]) shape.bindPopup(el).addTo(group);
+                points.push([r.latitude, r.longitude]);
+            }
         } else {
             const maxDays = Math.max(1, ...hotspots.map((h) => h.floodedDays));
             for (const h of hotspots) {
@@ -132,7 +149,7 @@ export default function WaterlogMap({ mode, spots, hotspots, picking, pick, onPi
         // Fit once per mode, so live refreshes don't move the map under the user
         if (fitted.current !== mode && points.length) {
             fitted.current = mode;
-            if (points.length === 1) m.setView(points[0], 15);
+            if (points.length === 1) m.setView(points[0], mode === "forecast" ? 14 : 15);
             else m.fitBounds(leaflet.latLngBounds(points), { padding: [40, 40], maxZoom: 15 });
         }
     }
@@ -165,7 +182,7 @@ export default function WaterlogMap({ mode, spots, hotspots, picking, pick, onPi
     }
 
      
-    useEffect(draw, [mode, spots, hotspots, selected]);
+    useEffect(draw, [mode, spots, hotspots, risks, selected]);
      
     useEffect(drawPick, [pick]);
 
@@ -180,7 +197,7 @@ export default function WaterlogMap({ mode, spots, hotspots, picking, pick, onPi
                 ref={box}
                 className="h-[26rem] sm:h-[32rem] w-full rounded-xl ring-1 ring-slate-200 overflow-hidden z-0"
                 role="application"
-                aria-label={picking ? "Map: tap the flooded spot" : "Map of waterlogged spots"}
+                aria-label={picking ? "Map: tap the flooded spot" : mode === "forecast" ? "Map of areas at risk of flooding" : "Map of waterlogged spots"}
             />
             {picking && !pick && (
                 <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center z-[500]">

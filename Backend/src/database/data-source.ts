@@ -29,6 +29,7 @@ import {
   WaterlogReportEntity,
   WaterlogVoteEntity,
 } from '../waterlog/waterlog.entity';
+import { FloodAlertEntity } from '../waterlog/flood-alert.entity';
 
 export const ENTITIES = [
   ZOfficerEntity,
@@ -53,6 +54,7 @@ export const ENTITIES = [
   AuditLogEntity,
   WaterlogReportEntity,
   WaterlogVoteEntity,
+  FloodAlertEntity,
 ];
 
 const isProduction = process.env.NODE_ENV === 'production';

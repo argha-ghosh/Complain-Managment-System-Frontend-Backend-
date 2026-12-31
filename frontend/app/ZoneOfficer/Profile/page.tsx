@@ -47,7 +47,7 @@ export default function OfficerProfilePage() {
                 name={officer.name}
                 role="Zone officer"
                 meta={<span className="inline-flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" />{officer.email}</span>}
-                action={<ButtonLink href={`/ZoneOfficer/EditOfficer?id=${officer.id}`} variant="secondary"><Pencil /> Edit account</ButtonLink>}
+                action={<ButtonLink href="/ZoneOfficer/EditOfficer" variant="secondary"><Pencil /> Edit account</ButtonLink>}
             />
 
             <div className="mt-6 grid lg:grid-cols-2 gap-6 items-start">

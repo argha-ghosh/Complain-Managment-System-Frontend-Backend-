@@ -120,7 +120,7 @@ export default function AuditLogPage() {
                     <EmptyState icon={<ScrollText />}>Nothing recorded{query || action || role ? " for these filters" : " yet"}.</EmptyState>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="w-full min-w-[46rem] text-sm">
                             <thead>
                                 <tr className="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 bg-slate-50/60">
                                     <th scope="col" className="py-2.5 px-4 font-semibold">When</th>

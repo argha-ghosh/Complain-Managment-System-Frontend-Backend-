@@ -69,7 +69,13 @@ export class CreateCitizenComplaintDto {
 
   @IsNotEmpty()
   @IsString()
-  ward!: string; // e.g. "Ward-10"
+  ward!: string; // e.g. "Ward 19"
+
+  // Neighbourhood or landmark inside the ward, e.g. "Banani"
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  area?: string;
 
   // Complaint Info
   @IsNotEmpty()

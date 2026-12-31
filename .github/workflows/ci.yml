@@ -1,8 +1,10 @@
-# Checks every push and pull request: lint, types, builds and the automated tests.
+# Checks pushes to main and every pull request: lint, types, builds and the automated tests.
 name: CI
 
+# Only main on push, so a pull request branch is not checked twice
 on:
   push:
+    branches: [main]
   pull_request:
 
 # Read-only: this workflow never writes to the repository
@@ -47,8 +49,8 @@ jobs:
       TEST_DB_NAME: apwd_test
 
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -75,8 +77,8 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm

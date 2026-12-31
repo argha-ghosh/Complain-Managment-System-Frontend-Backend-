@@ -13,6 +13,8 @@ import { ZOfficerEntity } from './Entity/ZOfficer.entity';
 import { OfficerProfileEntity } from './Entity/officer-profile.entity';
 import { notifyComplaintCreated } from '../pusher/pusher.service';
 import { ComplaintEntity } from './Entity/complaint.entity';
+import { ActivityService } from '../activity/activity.service';
+import type { Actor } from '../activity/any-user.guard';
 
 @Injectable()
 export class ZOfficerService {
@@ -23,12 +25,27 @@ export class ZOfficerService {
     private readonly complaintRepository: Repository<ComplaintEntity>,
     @InjectRepository(OfficerProfileEntity)
     private readonly officerProfileRepository: Repository<OfficerProfileEntity>,
+    private readonly activity: ActivityService,
   ) {}
 
   private sanitizeOfficer(officer: ZOfficerEntity): Partial<ZOfficerEntity> {
     const safeOfficer: Partial<ZOfficerEntity> = { ...officer };
     delete safeOfficer.password;
     return safeOfficer;
+  }
+
+  /** What other officers may see: no NID number. */
+  private colleague(officer: ZOfficerEntity): Partial<ZOfficerEntity> {
+    return { id: officer.id, name: officer.name, email: officer.email };
+  }
+
+  /** Same, for a record loaded together with its officer. */
+  private hideOfficerDetails<T extends { zoneOfficer?: ZOfficerEntity }>(
+    record: T,
+  ): T {
+    return record.zoneOfficer
+      ? { ...record, zoneOfficer: this.colleague(record.zoneOfficer) }
+      : record;
   }
 
   async findByEmail(email: string): Promise<ZOfficerEntity | null> {
@@ -47,6 +64,7 @@ export class ZOfficerService {
   // Create Zone Officer
   async create(
     createZOfficerDto: CreateZoneOfficerDto,
+    pendingApproval = false,
   ): Promise<ZOfficerEntity> {
     const hashedPassword = await bcrypt.hash(createZOfficerDto.password, 10);
     const zoneOfficer = this.zOfficerRepository.create({
@@ -54,8 +72,40 @@ export class ZOfficerService {
       email: createZOfficerDto.email.trim().toLowerCase(),
       password: hashedPassword,
       nid: createZOfficerDto.nid,
+      pendingApproval,
     });
     return await this.zOfficerRepository.save(zoneOfficer);
+  }
+
+  // Public sign-up: the account waits for an admin, and every admin is told
+  async signUp(dto: CreateZoneOfficerDto): Promise<ZOfficerEntity> {
+    const officer = await this.create(dto, true);
+    await this.activity.notifyAdmins(
+      'Zone officer waiting for approval',
+      `${officer.name} (${officer.email}) signed up as a zone officer. Approve or reject the request.`,
+      '/admin/officers',
+    );
+    return officer;
+  }
+
+  // Admin accepts a sign-up: the officer can now sign in
+  async approve(id: number): Promise<{ message: string }> {
+    const result = await this.zOfficerRepository.update(
+      { id, pendingApproval: true },
+      { pendingApproval: false },
+    );
+    if (!result.affected) {
+      await this.findOne(id); // 404 when there is no such officer
+      return { message: 'This officer is already approved' };
+    }
+    await this.activity.notify(
+      'zone_officer',
+      id,
+      'Your officer account is approved',
+      'An admin approved your account. You can now sign in and review reports.',
+      '/ZoneOfficer/Dashboard',
+    );
+    return { message: 'Officer approved' };
   }
 
   // Update Zone Officer by ID
@@ -109,10 +159,36 @@ export class ZOfficerService {
     return { message: `Zone officer with ID ${id} deleted successfully` };
   }
 
-  // Get All Zone Officers
-  async findAll(): Promise<Partial<ZOfficerEntity>[]> {
-    const officers = await this.zOfficerRepository.find();
-    return officers.map((officer) => this.sanitizeOfficer(officer));
+  // Get All Zone Officers: everything for admins, approved colleagues for officers
+  async findAllFor(viewer: Actor | null): Promise<Partial<ZOfficerEntity>[]> {
+    if (viewer?.role === 'admin') {
+      const officers = await this.zOfficerRepository.find({
+        order: { id: 'ASC' },
+      });
+      return officers.map((officer) => this.sanitizeOfficer(officer));
+    }
+    const officers = await this.zOfficerRepository.find({
+      where: { pendingApproval: false },
+      order: { id: 'ASC' },
+    });
+    return officers.map((officer) => this.colleague(officer));
+  }
+
+  // One officer: full details only for admins and the officer themselves
+  async findOneFor(
+    id: number,
+    viewer: Actor | null,
+  ): Promise<Partial<ZOfficerEntity>> {
+    const officer = await this.findOne(id);
+    const isSelf = viewer?.role === 'zone_officer' && viewer.id === id;
+    if (viewer?.role === 'admin' || isSelf) return officer;
+    if (officer.pendingApproval) {
+      throw new HttpException(
+        `Zone Officer with ID ${id} not found`,
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    return this.colleague(officer);
   }
 
   // Get Zone Officer by ID
@@ -129,41 +205,46 @@ export class ZOfficerService {
     return this.sanitizeOfficer(zoneOfficer);
   }
 
-  // Create Complaint
+  // Create Complaint, filed under the signed-in officer
   async createComplaint(
-    CreateComplaintDto: CreateComplaintDto & { zoneOfficerId?: number },
+    dto: CreateComplaintDto,
+    officerId: number,
   ): Promise<ComplaintEntity> {
-    const complaint = this.complaintRepository.create({
-      ...CreateComplaintDto,
-      status: 'Pending', // always force Pending on creation — ignore any client-supplied status
+    const zoneOfficer = await this.zOfficerRepository.findOneBy({
+      id: officerId,
     });
-
-    if (CreateComplaintDto.zoneOfficerId) {
-      const zoneOfficer = await this.zOfficerRepository.findOneBy({
-        id: CreateComplaintDto.zoneOfficerId,
-      });
-      if (!zoneOfficer) {
-        throw new HttpException(
-          `Zone Officer with ID ${CreateComplaintDto.zoneOfficerId} not found`,
-          HttpStatus.NOT_FOUND,
-        );
-      }
-      complaint.zoneOfficer = zoneOfficer;
-      complaint.zoneOfficerId = CreateComplaintDto.zoneOfficerId;
+    if (!zoneOfficer) {
+      throw new HttpException(
+        `Zone Officer with ID ${officerId} not found`,
+        HttpStatus.NOT_FOUND,
+      );
     }
-
-    const saved = await this.complaintRepository.save(complaint);
-
-    await notifyComplaintCreated(
-      CreateComplaintDto.zoneName || 'Unknown Zone',
-      CreateComplaintDto.areaName || 'Unknown Area',
+    // Fields are picked by hand: a complaintId from the client would make
+    // save() overwrite that report instead of adding a new one
+    const saved = await this.complaintRepository.save(
+      this.complaintRepository.create({
+        zoneName: dto.zoneName,
+        areaName: dto.areaName,
+        description: dto.description,
+        status: 'Pending',
+        zoneOfficerId: officerId,
+        zoneOfficer,
+      }),
     );
 
-    return saved;
+    await notifyComplaintCreated(
+      dto.zoneName || 'Unknown Zone',
+      dto.areaName || 'Unknown Area',
+    );
+
+    return this.hideOfficerDetails(saved);
   }
 
-  // Update Complaint Status
-  async updateComplaintStatus(id: number, status: string): Promise<object> {
+  /** The report, if this officer filed it. Colleagues may only view it. */
+  private async findOwnComplaint(
+    id: number,
+    officerId: number,
+  ): Promise<ComplaintEntity> {
     const complaint = await this.complaintRepository.findOneBy({
       complaintId: id,
     });
@@ -173,6 +254,22 @@ export class ZOfficerService {
         HttpStatus.NOT_FOUND,
       );
     }
+    if (complaint.zoneOfficerId !== officerId) {
+      throw new HttpException(
+        'You can only change or delete your own field reports',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    return complaint;
+  }
+
+  // Update Complaint Status
+  async updateComplaintStatus(
+    id: number,
+    status: string,
+    officerId: number,
+  ): Promise<object> {
+    const complaint = await this.findOwnComplaint(id, officerId);
     complaint.status = status;
     await this.complaintRepository.save(complaint);
     return {
@@ -181,23 +278,12 @@ export class ZOfficerService {
   }
 
   // Delete Complaint
-  async deleteComplaint(id: number): Promise<{ message: string }> {
-    const complaint = await this.complaintRepository.findOneBy({
-      complaintId: id,
-    });
-    if (!complaint) {
-      throw new HttpException(
-        `Complaint with ID ${id} not found`,
-        HttpStatus.NOT_FOUND,
-      );
-    }
-    const result = await this.complaintRepository.delete(id);
-    if (result.affected === 0) {
-      throw new HttpException(
-        `Complaint with ID ${id} not found`,
-        HttpStatus.NOT_FOUND,
-      );
-    }
+  async deleteComplaint(
+    id: number,
+    officerId: number,
+  ): Promise<{ message: string }> {
+    await this.findOwnComplaint(id, officerId);
+    await this.complaintRepository.delete(id);
     return { message: `Complaint with ID ${id} deleted successfully` };
   }
 
@@ -213,17 +299,18 @@ export class ZOfficerService {
         HttpStatus.NOT_FOUND,
       );
     }
-    return complaint;
+    return this.hideOfficerDetails(complaint);
   }
 
   // Get All Complaints by Zone Officer
   async getComplaintsByOfficer(
     zoneOfficerId: number,
   ): Promise<ComplaintEntity[]> {
-    return await this.complaintRepository.find({
+    const complaints = await this.complaintRepository.find({
       where: { zoneOfficerId },
       relations: ['zoneOfficer'],
     });
+    return complaints.map((c) => this.hideOfficerDetails(c));
   }
 
   // Create Officer Profile (One-to-One)
@@ -307,6 +394,6 @@ export class ZOfficerService {
         HttpStatus.NOT_FOUND,
       );
     }
-    return profile;
+    return this.hideOfficerDetails(profile);
   }
 }

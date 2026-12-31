@@ -26,9 +26,14 @@ export class ZOfficerEntity {
   @Column()
   nid?: string;
 
-  // File name of the uploaded NID scan, kept in ./private/nid (never served publicly)
+  // File name of the uploaded NID scan, kept in <storage>/private/nid (never served publicly)
   @Column({ nullable: true, select: false })
   nidImage?: string;
+
+  // Signed up on the website and not yet approved by an admin: can't sign in.
+  // Officers added by an admin are never pending.
+  @Column({ default: false })
+  pendingApproval?: boolean;
 
   @OneToMany(() => ComplaintEntity, (complaint) => complaint.zoneOfficer, {
     cascade: true,

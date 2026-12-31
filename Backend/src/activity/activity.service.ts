@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { NotificationEntity, type Role } from './notification.entity';
 import { ComplaintEventEntity, type EventType } from './complaint-event.entity';
 import type { Actor } from './any-user.guard';
@@ -61,6 +61,7 @@ export class ActivityService {
     title: string,
     message: string,
     link?: (r: Recipient) => string | undefined,
+    sms = true,
   ) {
     for (const r of recipients) {
       this.realtime.toUser(r.role, r.id, 'notification', {
@@ -70,7 +71,7 @@ export class ActivityService {
       });
     }
     void this.email(recipients, title, message, link);
-    void this.text(recipients, title, message, link);
+    if (sms) void this.text(recipients, title, message, link);
   }
 
   /** Short text message to citizens who confirmed a number and kept SMS on. */
@@ -175,32 +176,85 @@ export class ActivityService {
     if (!pending) await this.notify(role, recipientId, title, message, link);
   }
 
-  /** Notify every zone officer and every admin. With once, people who still have the same unread title are skipped. */
+  /**
+   * One notice to many citizens, skipping anyone who already has this title.
+   * No text messages: people turned those on for updates about their own reports.
+   */
+  async notifyCitizensOnce(
+    ids: number[],
+    title: string,
+    message: string,
+    link?: string,
+  ) {
+    if (!ids.length) return;
+    try {
+      const had = await this.notifications.find({
+        where: { recipientRole: 'citizen', recipientId: In(ids), title },
+        select: { recipientId: true },
+      });
+      const skip = new Set(had.map((n) => n.recipientId));
+      const targets = ids.filter((id) => !skip.has(id));
+      if (!targets.length) return;
+      await this.notifications.insert(
+        targets.map((recipientId) => ({
+          recipientRole: 'citizen' as const,
+          recipientId,
+          title,
+          message,
+          link,
+          read: false,
+        })),
+      );
+      this.deliver(
+        targets.map((id) => ({ role: 'citizen' as const, id })),
+        title,
+        message,
+        () => link,
+        false,
+      );
+    } catch (err) {
+      this.logger.warn(`Could not notify citizens: ${String(err)}`);
+    }
+  }
+
+  /** Notify every admin (e.g. an officer is waiting for approval). */
+  async notifyAdmins(title: string, message: string, link?: string) {
+    try {
+      const admins = await this.db.query<{ id: number }[]>(
+        'SELECT id FROM admin',
+      );
+      for (const a of admins)
+        await this.notify('admin', a.id, title, message, link);
+    } catch (err) {
+      this.logger.warn(`Could not notify admins: ${String(err)}`);
+    }
+  }
+
+  /** Notify every approved zone officer and every admin. With once, people who still have the same unread title are skipped. */
   async notifyStaff(
     title: string,
     message: string,
     complaintId?: number,
     once = false,
+    link?: string,
   ) {
     try {
       const officers = await this.db.query<{ id: number }[]>(
-        'SELECT id FROM zone_officer',
+        'SELECT id FROM zone_officer WHERE "pendingApproval" = false',
       );
       const admins = await this.db.query<{ id: number }[]>(
         'SELECT id FROM admin',
       );
       const rows = [
         ...officers.map((o) => ({
-          recipientRole: 'zone_officer' as Role,
+          recipientRole: 'zone_officer' as const,
           recipientId: o.id,
-          link: complaintId
-            ? complaintLink.zone_officer(complaintId)
-            : undefined,
+          link: complaintId ? complaintLink.zone_officer(complaintId) : link,
         })),
         ...admins.map((a) => ({
-          recipientRole: 'admin' as Role,
+          recipientRole: 'admin' as const,
           recipientId: a.id,
-          link: complaintId ? complaintLink.admin(complaintId) : undefined,
+          link: complaintId ? complaintLink.admin(complaintId) : link,
         })),
       ].map((r) => ({ ...r, title, message, read: false }));
       let targets = rows;
@@ -228,7 +282,7 @@ export class ActivityService {
           (r) =>
             complaintId
               ? complaintLink[r.role as 'zone_officer' | 'admin'](complaintId)
-              : undefined,
+              : link,
         );
       }
     } catch (err) {

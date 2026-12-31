@@ -24,7 +24,7 @@ export default function AdminDetailPage() {
 
     return (
         <PageShell width="max-w-3xl">
-            <Link href="/admin/admins" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 mb-6">
+            <Link href="/admin/admins" className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 mb-6">
                 <ArrowLeft className="w-4 h-4" /> All admins
             </Link>
             <Alert kind="error">{error}</Alert>

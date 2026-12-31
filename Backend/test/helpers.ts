@@ -96,6 +96,25 @@ export async function makeEngineer(
   return { id: rows[0].id, token: body.token ?? body.access_token };
 }
 
+export async function makeAdmin(
+  db: DataSource,
+  http: Http,
+  email = 'admin.test@citycorporation.bd',
+) {
+  const rows = await db.query(
+    `INSERT INTO admin (name, email, password, gender, phone_number) VALUES ('Farhana Haque', $1, $2, 'female', '01700000000') RETURNING id`,
+    [email, await hash()],
+  );
+  const res = await http()
+    .post('/admin/signin')
+    .send({ email, password: PASSWORD })
+    .expect(201);
+  return {
+    id: rows[0].id,
+    token: (res.body as { access_token: string }).access_token,
+  };
+}
+
 /** A distinct photo for each seed: random coloured blocks (plain colours all hash alike). */
 export async function photo(seed: number, width = 1200) {
   let x = seed * 9301 + 49297;

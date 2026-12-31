@@ -254,7 +254,12 @@ function OfficerForm() {
             .finally(() => setLoading(false));
     }
 
-    if (done) return <Done role="zone_officer" title="Officer account created">Sign in with {email.trim()} to open your dashboard.</Done>;
+    if (done)
+        return (
+            <Note Icon={ShieldCheck} title="Waiting for approval">
+                <p>Your request was sent. An admin has to approve it before you can sign in. We&apos;ll email {email.trim()} when that happens.</p>
+            </Note>
+        );
 
     const step = otpVerified ? 3 : otpSent ? 2 : 1;
 
@@ -341,7 +346,8 @@ function OfficerForm() {
             </fieldset>
 
             <Alert kind="error">{error}</Alert>
-            <SubmitButton loading={loading} disabled={!otpVerified}>Create officer account</SubmitButton>
+            <SubmitButton loading={loading} disabled={!otpVerified}>Request officer account</SubmitButton>
+            {otpVerified && <p className="-mt-2 text-xs text-center text-slate-500">An admin approves new officers before they can sign in.</p>}
             {!otpVerified && <p className="-mt-2 text-xs text-center text-slate-400">Verify your email to unlock the rest of the form.</p>}
         </form>
     );

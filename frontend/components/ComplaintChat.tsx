@@ -108,8 +108,9 @@ export default function ComplaintChat({ complaintId, closed = false }: { complai
                         value={text}
                         onChange={(e) => setText(e.target.value)}
                         onKeyDown={onKey}
-                        placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"
-                        className="flex-1 resize-none rounded-xl border-0 bg-surface ring-1 ring-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                        placeholder="Write a message…"
+                        title="Enter to send, Shift+Enter for a new line"
+                        className="flex-1 min-w-0 resize-none rounded-xl border-0 bg-surface ring-1 ring-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                     />
                     <Button type="submit" loading={sending} disabled={!text.trim()} aria-label="Send message">
                         {!sending && <SendHorizontal className="w-4 h-4" />}

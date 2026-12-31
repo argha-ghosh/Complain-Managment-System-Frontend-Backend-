@@ -36,6 +36,7 @@ import {
 import { Audited, bodyField, param } from '../account/audited';
 import { AuthThrottle } from '../common/throttle';
 import { cleanUploadedImage } from '../common/image';
+import { saveTo } from '../common/storage';
 
 type EngineerRequest = Request & { user: { id: number } };
 
@@ -150,7 +151,7 @@ export class FieldEngineerController {
       },
       limits: { fileSize: 5 * 1024 * 1024 },
       storage: diskStorage({
-        destination: './uploads/repairs',
+        destination: saveTo('uploads/repairs'),
         filename: (req, file, callback) => {
           callback(null, `${Date.now()}-${file.originalname}`);
         },

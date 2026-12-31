@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { LocateService } from './locate.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { CitizenController } from './citizen.controller';
@@ -19,7 +20,7 @@ import { ComplaintUpvoteEntity } from './Entity/complaint-upvote.entity';
     ]),
   ],
   controllers: [CitizenController],
-  providers: [CitizenService, CitizenAuthGuard],
+  providers: [CitizenService, CitizenAuthGuard, LocateService],
   exports: [CitizenService],
 })
 export class CitizenModule {}

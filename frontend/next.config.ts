@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
     // Don't advertise the framework in response headers
     poweredByHeader: false,
+    // The development-only "N" badge defaults to the bottom-left corner, where
+    // it covered the sidebar's Log out button
+    devIndicators: { position: "bottom-right" },
     // Self-contained server bundle for Docker / plain Node hosting (`node .next/standalone/server.js`).
     // Vercel ignores it.
     output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,

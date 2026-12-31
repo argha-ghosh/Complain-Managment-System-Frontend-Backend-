@@ -304,7 +304,7 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                                     <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {c.corporation} · {c.zone} · {c.ward}</span>
                                     <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5" /> {formatDate(c.createdAt)}</span>
-                                    <span className="inline-flex items-center gap-1"><UserRound className="w-3.5 h-3.5" /> {c.citizen ? `${c.citizen.name} (${c.citizen.email})` : "Unknown citizen"}</span>
+                                    <span className="inline-flex max-w-full items-center gap-1"><UserRound className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 break-words">{c.citizen ? `${c.citizen.name} (${c.citizen.email})` : "Unknown citizen"}</span></span>
                                     {(c.upvoteCount ?? 0) > 0 && (
                                         <span className="inline-flex items-center gap-1 font-semibold text-brand-700"><Users className="w-3.5 h-3.5" /> +{c.upvoteCount} affected</span>
                                     )}
@@ -332,7 +332,7 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                                             Possibly the same as <b>#{c.duplicateOfId}</b>
                                             {c.duplicateReason === "photo" ? ": the photo matches that report." : ": pinned a few metres from it."}
                                         </p>
-                                        <div className="flex gap-2">
+                                        <div className="flex flex-wrap gap-2">
                                             <Button variant="secondary" className="h-9" disabled={busy} onClick={() => merge(c, c.duplicateOfId!)}>
                                                 <GitMerge /> Join into #{c.duplicateOfId}
                                             </Button>
@@ -415,7 +415,7 @@ export default function CitizenComplaintsManager({ openId }: { openId?: number }
                                     Save status
                                 </Button>
                             </div>
-                            <div className="flex gap-2 items-center">
+                            <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
                                 <Select
                                     value={draft.engineerId}
                                     onChange={(e) => setAssignDraft((d) => ({ ...d, [c.complaintId]: { ...draft, engineerId: e.target.value } }))}

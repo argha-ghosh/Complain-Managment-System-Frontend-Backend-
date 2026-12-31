@@ -138,7 +138,7 @@ export default function ProblemMap() {
                                     ) : (
                                         (c.upvoteCount ?? 0) > 0 && <span className="text-xs font-semibold text-slate-500">{c.upvoteCount} affected</span>
                                     )}
-                                    <Link href={`/track?id=${c.complaintId}`} className="ml-auto text-xs font-semibold text-brand-700 hover:underline">Details</Link>
+                                    <Link href={`/track?id=${c.complaintId}`} className="tap ml-auto text-xs font-semibold text-brand-700 hover:underline">Details</Link>
                                 </div>
                             </li>
                         ))}

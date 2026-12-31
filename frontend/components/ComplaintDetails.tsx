@@ -25,7 +25,7 @@ export default function ComplaintDetails({ complaint }: { complaint: CitizenComp
                     <h2 className="mt-1 text-2xl font-bold">{complaint.title}</h2>
                     <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500">
                         <MapPin className="w-4 h-4 text-brand-600" />
-                        {complaint.corporation} · {complaint.zone} · {complaint.ward}
+                        {complaint.area ? `${complaint.area} · ` : ""}{complaint.ward} · {complaint.zone} · {complaint.corporation}
                     </p>
                 </div>
                 <StatusBadge status={complaint.status} />
